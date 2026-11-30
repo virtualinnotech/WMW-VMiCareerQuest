@@ -1236,7 +1236,7 @@ function shouldCollide(name,kind,context,metadata={}){
 function batchAdd(map,key,data,idx,props){const uv=props.uv;props={...props};delete props.uv;let b=map.get(key);if(!b){b={parts:[],verts:0,total:0,center:[0,0,0],...props};map.set(key,b);}b.parts.push({data,idx,uv,offset:b.verts});b.verts+=data.length/6;b.total+=idx.length;for(let i=0;i<data.length;i+=6)for(let k=0;k<3;k++)b.center[k]+=data[i+k];}
 function finishBatches(map){const out=[];for(const b of map.values()){const v=new Float32Array(b.verts*6),idx=new Uint32Array(b.total),uv=b.parts.some(p=>p.uv)?new Float32Array(b.verts*2):null;let vi=0,ii=0;for(const p of b.parts){v.set(p.data,vi);if(uv&&p.uv)uv.set(p.uv,p.offset*2);vi+=p.data.length;for(const n of p.idx)idx[ii++]=n+p.offset;}const {parts,verts,total,...props}=b;props.center=props.center.map(x=>x/b.verts);if(props.spatial106&&City106.culling){const bounds=City106.bounds(v);props.center=bounds.center;props.cullRadius=bounds.cullRadius;props.cullBounds106={lo:bounds.lo,hi:bounds.hi};}if(uv)props.uv=uv;out.push(uploadBatch(v,idx,props));}return out;}
 let venueSceneJSON=null,venueAnchors=[];
-async function loadVenue(buffer){const {json:j,bin}=parseGLB(buffer);RobotExhibit20.prepareVenue(j);EventFlow22.prepareVenue(j);const jobs=[],geom=new Map(),batchMap=new Map(),debugMap=new Map(),skylineCache=new Map(),skylineInstances=[],animatedInstances=[];
+async function loadVenue(buffer){const {json:j,bin}=parseGLB(buffer);RobotExhibit20.prepareVenue(j);EventFlow22.prepareVenue(j);SectorPortals191.prepareVenue(j);const jobs=[],geom=new Map(),batchMap=new Map(),debugMap=new Map(),skylineCache=new Map(),skylineInstances=[],animatedInstances=[];
  await Loading155.run('city',async()=>{await City106.prepareVenue(j);if(City106.snapshot().error)throw Error(City106.snapshot().error);});
  const venueImages=await loadVenueMaterialImages(j,bin);initialiseLandmarkMotion(j,bin);
  function walk(i,parent,inherited={}){const n=j.nodes[i],name=n.name||`node_${i}`,world=mm(parent,trs(n)),kind=n.extras?.kind||'',context=inherited.context||kind==='environmentBackdrop',anchor=inherited.anchor||/boothPlacementAnchor|boothAnchorPlate|boothAnchorDirection/.test(kind),roof=inherited.roof||n.extras?.walktestRoof===true||/roof_plane|gallery.*roof|gallery.*glazing|roof.*truss|IT_room.*(roof|ceiling)|connector_roof|curved_roof_rib/i.test(name);
@@ -3794,6 +3794,48 @@ const CheckInScene31 = (() => {
     get layout() {return L0();}, get summary() {return summary ? {...summary, logo: logoState} : null;}, get removed() {return removed.slice();}};
 })();
 window.CheckInScene31 = CheckInScene31;
+
+/* Sector entrance arches (191). The pylons, arch and "AGRIBUSINESS / EXIT"
+ * sign over each sector entrance stood so high that students' cameras cut the
+ * sign off. Before the venue is built, the pylons are shortened from the top
+ * and everything above them (caps, arch, sign supports and signs) is lowered
+ * by the same amount, so nothing is squashed. Model units (before
+ * VENUE_SCALE); the event floor is at 0.8 and the pylons' tops at 7.87.
+ */
+const SectorPortals191 = (() => {
+  'use strict';
+  const FLOOR = .8, TOP = 7.87, DROP = 3.2;
+  const SECTOR = '(?:manufacturing|health science|agribusiness|construction)';
+  const SHORTEN = new RegExp(`^(?:EventV6_${SECTOR} entrance (?:pylon|accent)|V9_construction west (?:entrance pylon|pylon gold accent))_\\d+$`);
+  const LOWER = new RegExp(`^(?:EventV6_${SECTOR} entrance (?:cap|arch rail|arch light)|V8_${SECTOR} (?:portal sign solid backing|sector outward|exit inward)|V9_construction west (?:curved arch|sign solid backing|sector outward|exit inward)|V9_concealed arch sign support)_\\d+$`);
+  const k = (TOP - DROP - FLOOR) / (TOP - FLOOR);
+  const shorten = [1, 0, 0, 0, 0, k, 0, 0, 0, 0, 1, 0, 0, FLOOR * (1 - k), 0, 1];
+  const lower = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -DROP, 0, 1];
+  const summary = {shortened: 0, lowered: 0};
+  // Inverse of an affine (column-major) node matrix.
+  function invertAffine(m) {
+    const [a, b, c, , d, e, f, , g, h, i] = m, det = a * (e * i - h * f) - d * (b * i - h * c) + g * (b * f - e * c);
+    const r = [e * i - h * f, h * c - b * i, b * f - e * c, 0, g * f - d * i, a * i - g * c, d * c - a * f, 0, d * h - g * e, g * b - a * h, a * e - d * b, 0].map(v => v / det);
+    r.push(-(r[0] * m[12] + r[4] * m[13] + r[8] * m[14]), -(r[1] * m[12] + r[5] * m[13] + r[9] * m[14]), -(r[2] * m[12] + r[6] * m[13] + r[10] * m[14]), 1);
+    return r;
+  }
+  function prepareVenue(j) {
+    const parents = new Map();
+    j.nodes.forEach((n, i) => (n.children || []).forEach(c => parents.set(c, i)));
+    j.nodes.forEach((n, i) => {
+      const T = SHORTEN.test(n.name || '') ? shorten : LOWER.test(n.name || '') ? lower : null;
+      if (!T) return;
+      let P = identity();
+      for (let q = parents.get(i); q !== undefined; q = parents.get(q)) P = mm(trs(j.nodes[q]), P);
+      // The node's new local matrix puts it where T moves it in model space.
+      n.matrix = mm(invertAffine(P), mm(T, mm(P, trs(n))));
+      delete n.translation; delete n.rotation; delete n.scale;
+      summary[T === shorten ? 'shortened' : 'lowered']++;
+    });
+  }
+  return {prepareVenue, DROP, get summary() {return {...summary};}};
+})();
+window.SectorPortals191 = SectorPortals191;
 
 const EventFlow22 = (() => {
   'use strict';
