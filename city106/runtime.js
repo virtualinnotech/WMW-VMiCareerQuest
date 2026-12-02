@@ -240,7 +240,7 @@ window.City106=(()=>{
    for(const {batch,center} of door.parts){batch.modelMatrix.set(m);batch.center=tp(m,...center);}
   }
  }
- function resolveDoors(p,previous,r,contacts){if(typeof CityLifeCore111!=='undefined')CityLifeCore111.resolveVehiclePoint(p,previous,r,[...swingDoors.values()].filter(d=>d.p),contacts);}
+ function resolveDoors(p,previous,r,contacts){if(typeof CityLifeCore111!=='undefined'&&!window.FarmScene63?.active)CityLifeCore111.resolveVehiclePoint(p,previous,r,[...swingDoors.values()].filter(d=>d.p),contacts);}
  function collectOccluders(name,data,idx){
   if(!occlusion||!/wall|panel|cladding|stone facing/i.test(name)||/door|glass|window|curtain|contact/i.test(name))return;
   for(let i=0;i+5<idx.length;i+=6){

@@ -43,7 +43,8 @@ window.StreetProps128=(()=>{
   finished=true;
  }
  function disabled(name){const r=records.get(byCollider.get(name)||name);return !!r?.prop&&(!!r.prop.body||!!r.prop.disabled);}
- function strike(v){if(!engine||!finished)return 0;const drag=engine.sweep(v);for(const hit of engine.lastSweepHits)v.onImpact?.(hit);return drag;}
+ // Street props are city-only; farm vehicles share their coordinates in a separate world.
+ function strike(v){if(!engine||!finished||window.FarmScene63?.active)return 0;const drag=engine.sweep(v);for(const hit of engine.lastSweepHits)v.onImpact?.(hit);return drag;}
  function poseMatrix(p){return trs({translation:p.body.position.toArray(),rotation:p.body.quaternion.toArray()});}
  // Only props that are moving, or have just been reset, need new matrices and
  // contacts. A fallen prop at rest keeps the ones from its last movement.
