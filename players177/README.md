@@ -102,3 +102,8 @@ floor, so the build raises the bind pose (by about 0.93) until his soles in
 idle, walk and run sit on the bind soles; the game stands the bind soles on
 the floor. Retarget the falls against the built `player_boy.glb`, not the
 supplied T-Pose, so they use the same height.
+
+Removed from the game (193): npc01 (pink sunflower shirt and headband) and npc06
+(the schoolboy in a uniform and striped tie) are no longer loaded or placed in
+the crowd (`NPC_REMOVED193` in venue-frame.html). Their files stay here so they
+can be restored by deleting them from that list.

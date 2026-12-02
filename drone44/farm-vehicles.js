@@ -11,7 +11,9 @@ function createFarmVehicle53(options={}){
   for(let i=0;i<Math.min(18,5+Math.round(hit.speed*2));i++){const angle=Math.random()*Math.PI*2,force=.5+Math.random()*hit.speed*.5;debris.push({x:hit.x,y:Y+.5,z:hit.z,vx:Math.cos(angle)*force,vy:1+Math.random()*2,vz:Math.sin(angle)*force,life:1.2+Math.random(),size:.035+Math.random()*.045,spin:Math.random()*6,color:i%3?[.16,.19,.17,1]:[.7,.74,.75,1]});}if(debris.length>80)debris.splice(0,debris.length-80);
   if(!health){held.clear();keys.clear();physics.stop();car.speed=0;breakdown.hidden=false;}
  }
- function recover(){if(mounted)exit(true);health=100;impacts=0;debris.length=0;breakdown.hidden=true;Object.assign(car,spawn);physics.reset(car.x,car.z,car.yaw);setParkedCollider();player.position=[car.x,Y+PHYSICS.radii[1]+.02,car.z-1.1];player.vy=0;player.grounded=true;updateCamera(0,true);canvas.focus();}
+ // Stand just outside the vehicle's bay door, facing in, ready to walk back and
+ // board. A fixed spot at the nose put the longer GMC's body on top of the player.
+ function recover(){if(mounted)exit(true);health=100;impacts=0;debris.length=0;breakdown.hidden=true;Object.assign(car,spawn);physics.reset(car.x,car.z,car.yaw);setParkedCollider();const bay=window.Garage93?.snapshot().bays.find(b=>Math.abs(b.x-car.x)<b.width/2),z=bay?bay.z-.9:car.z-length/2-.6;player.position=[car.x,Y+PHYSICS.radii[1]+.02,z];player.yaw=Math.PI;player.vy=0;player.grounded=true;updateCamera(0,true);canvas.focus();}
  function parkAtGarage(){if(!ready)return false;if(mounted)exit(true);health=100;impacts=0;debris.length=0;breakdown.hidden=true;steering=0;held.clear();Object.assign(car,spawn);physics.reset(car.x,car.z,car.yaw);setParkedCollider();return true;}
  const around=(p,rotation)=>mm(transform(p),mm(rotation,transform(p.map(v=>-v))));
  function steeringMatrix(){const angle=steering*.9,axis=norm([0,.66,-.75]);return around(steeringCenter,trs({rotation:[...axis.map(v=>v*Math.sin(angle/2)),Math.cos(angle/2)]}));}

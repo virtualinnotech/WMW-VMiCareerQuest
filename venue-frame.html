@@ -2141,8 +2141,11 @@ function playerHeadLift178(){const k=characterState.player&&isPlayerModel177(cha
 // chaperones and booth staff. The older scanned students (students17) are no
 // longer loaded.
 const KID_FILES179=['kid01','kid02','kid03','kid04','kid05','kid06','kid07','kid08'].map(id=>id+'-crowd');
-// Thirteen more kids who are only ever in the crowd (players177/npcNN-crowd.glb), npc02 being the denim boy.
-const NPC_FILES182=Array.from({length:13},(_,i)=>'npc'+String(i+1).padStart(2,'0')+'-crowd');
+// Eleven more kids who are only ever in the crowd (players177/npcNN-crowd.glb), npc02 being the denim boy.
+// npc01 (pink sunflower shirt, pink headband) and npc06 (the schoolboy in uniform and tie) were removed
+// from the game at the owner's request.
+const NPC_REMOVED193=['npc01-crowd','npc06-crowd'];
+const NPC_FILES182=Array.from({length:13},(_,i)=>'npc'+String(i+1).padStart(2,'0')+'-crowd').filter(id=>!NPC_REMOVED193.includes(id));
 const CHARACTER_FILES=['brad_character','sara_character','pete_construction','suzie','zoe','roger_character','liz','kate_character','joe','jason_character','james_character','dave_character','adam_character',...KID_FILES179,...NPC_FILES182];
 const isAdultFile179=id=>!isNewStudent(id)&&!isPlayerModel177(id);
 const characterState={status:'waiting',message:'Characters have not started loading.',models:new Map(),actors:[],player:null,time:0,error:null,decoder:null,loaded:0};
@@ -4656,8 +4659,8 @@ function revealStudentGamification(){
 <script src="./drone44/farm-boundary.js?v=20261009-ground95"></script>
 <script src="./drone44/drone.js?v=20261019-hospitality141"></script>
 <script src="./drone44/stables.js?v=20261002-country63"></script>
-<script src="./drone44/farmer.js?v=20261002-country63"></script>
-<script src="./drone44/farm-vehicles.js?v=20261202-farm191"></script>
+<script src="./drone44/farmer.js?v=20261202-hat192"></script>
+<script src="./drone44/farm-vehicles.js?v=20261202-recover193"></script>
 <script src="./drone44/garage93.js?v=20261009-pickup94"></script>
 <script src="./drone44/homestead.js?v=20261009-garage93"></script>
 <script src="./drone44/farmstead.js?v=20261020-loading155"></script>
