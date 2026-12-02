@@ -111,3 +111,10 @@ Boarding either vehicle placed the chase camera behind the garage's back wall,
 showing only its siding. The vehicle camera now stops in front of walls exactly
 like the walking camera (raycast against colliders), so boarding shows the
 vehicle from just inside its bay, looking out the open door.
+
+### No farmer costume (192)
+
+Entering the farm no longer changes the student's character: `farmer.js` no
+longer adds the farmer hat, swaps in the plaid work outfit, or trims the hair
+to fit under the hat (that trim was also never undone after leaving the farm).
+Students keep exactly what they are wearing. `farmer-hat.glb` is no longer loaded.
