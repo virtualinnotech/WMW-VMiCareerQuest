@@ -604,6 +604,8 @@ if(typeof window!=='undefined')window.CityLife111=(()=>{
   const nearby=agents.filter(a=>Math.hypot(a.x-camera[0],a.z-camera[2])<45).sort((a,b)=>Math.hypot(a.x-camera[0],a.z-camera[2])-Math.hypot(b.x-camera[0],b.z-camera[2]));
   visiblePeople=Math.min(64,nearby.length);return nearby.slice(0,64);
  }
- function resolvePlayer(p,previous,r,contacts){if(disabled||window.Ambulance35?.mounted||window.Rivian147?.mounted||state.ghost)return;CityLifeCore111.resolveVehiclePoint(p,previous,r,vehicles,contacts);}
+ // City cars share coordinates with the separate farm world, where they are
+ // neither drawn nor updated; they must not block the player there either.
+ function resolvePlayer(p,previous,r,contacts){if(disabled||window.FarmScene63?.active||window.Ambulance35?.mounted||window.Rivian147?.mounted||state.ghost)return;CityLifeCore111.resolveVehiclePoint(p,previous,r,vehicles,contacts);}
  return {preload:initPeople,configure,attach,settle,update,present,people,resolvePlayer,refreshFurniture,mapLanes:()=>config?.lanes||[],trafficBodies:()=>vehicles,snapshot(){return {ready:!!config,peopleReady:initialized,dogStatus,dogError,dogTriangles:dogModel?.triangles,dogStates:dogs.map(d=>({id:d.id,visible:d.visible,position:d.actor?.position,mode:d.actor?.mode})),lodStatus,lodError,lodStats,elapsed,vehicles:vehicles.length,moving:vehicles.filter(v=>!v.parked&&v.speed>.04).length,waiting:vehicles.filter(v=>v.waiting).length,pedestrians:agents.length,nearbyPedestrians:visiblePeople,dogWalkers:dogs.filter(d=>d.person).length,vehicleStates:vehicles.map(v=>({id:v.id,kind:v.kind,p:v.p,s:v.s,speed:v.speed,travel:v.travel,braking:v.braking,reason:v.reason,lane:v.lane,parked:v.parked,yaw:v.yaw,width:v.width,length:v.length,health:v.health,crashed:!!v.crashed,yielding:!!v.yielding})),people:agents.map(a=>({id:a.id,x:a.x,z:a.z,yaw:a.yaw,clock:a.clock,moving:a.moving,walked:a.walked,model:a.model.id,dog:!!a.dog})),counts:config?.counts||{}};}};
 })();

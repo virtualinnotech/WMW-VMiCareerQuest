@@ -92,3 +92,22 @@ work, but is not a claim of measured Chromebook frame rates or lower initial dow
 Run `farm-scene-test.cjs` for city restoration, separate collisions, harvesting,
 tractor entry, drone travel, mobile rendering, and repeated travel without model
 redownloads. `browser-test.cjs` covers the full drone/UTV/pump repair flow.
+
+### City leaks and garage camera (191)
+
+The collider swap above only covered the shared collision index. Three city
+systems check the player or vehicles separately and kept running on the farm,
+where the city is not drawn: city traffic cars still pushed the walking player
+(`CityLife111.resolvePlayer`), city swing doors could too (`City106.resolveDoors`),
+and every vehicle physics step swept against the city's street props
+(`StreetProps128.strike`) — invisible traffic signals, streetlights and post boxes
+that damaged the farm truck and UTV. All three now stand down while
+`FarmScene63.active`. Measured on the farm before/after: the truck driven straight
+up the yard went 100% → 0% health from four traffic-signal hits, now 100% → 100%;
+walking from the drone landing spot to either vehicle was stopped by city cars,
+now reaches both.
+
+Boarding either vehicle placed the chase camera behind the garage's back wall,
+showing only its siding. The vehicle camera now stops in front of walls exactly
+like the walking camera (raycast against colliders), so boarding shows the
+vehicle from just inside its bay, looking out the open door.
