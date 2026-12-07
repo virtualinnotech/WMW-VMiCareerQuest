@@ -32,7 +32,18 @@ window.Sound179=(()=>{
 })();
 
 window.Home179=(()=>{
- const V='181',KEY='mcqCharacter179',ROSTER=['kid01','kid02','kid03','kid04','kid05','kid06','kid07','kid08'],DEFAULT='kid01';
+ const KEY='mcqCharacter179',DEFAULT='kid01';
+ const names={
+  kid01:'Maya', kid02:'Mei', kid03:'Theo', kid04:'Rafael',
+  kid05:'Hana', kid06:'Miles', kid07:'Julian', kid08:'Priya'
+ };
+ const ROSTER=Object.keys(names);
+ // Stable IDs restore saved journeys. Both renderers fetch the same version for a student.
+ function modelUrl(id){
+  const isRosterMember=ROSTER.includes(id.replace(/-crowd$/,''));
+  const revision=isRosterMember?'20261207-lineup-final':'185';
+  return './players177/'+id+'.glb?v='+revision;
+ }
  const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}}};
  // Same rules as the game's STUDIO_MODE and Journey166, decided before the game's own script has loaded.
  const studio=(()=>{if(window.top===window.self)return false;if(typeof window.SHIP_TOKEN==='string')return true;if(/^\/(student|venue\.html)$/i.test(location.pathname))return false;try{return !!window.parent.document;}catch(e){return false;}})();
@@ -149,18 +160,19 @@ window.Home179=(()=>{
   ui.note=h('p',{class:'h-who-note'});
   ring=h('div',{class:'h-ring',role:'radiogroup','aria-label':'Characters'});
   ui.canvas=h('canvas',{class:'h-stage','aria-hidden':'true'});ui.wait=h('span',{class:'h-wait','aria-hidden':'true'});
-  cards=ROSTER.map((id,i)=>h('button',{type:'button',class:'h-pick',role:'radio','aria-label':'Character '+String(i+1).padStart(2,'0'),onclick:()=>choose(i)}));
+  cards=ROSTER.map((id,i)=>h('button',{type:'button',class:'h-pick',role:'radio','aria-label':names[id],onclick:()=>choose(i)}));
   ui.dots=h('div',{class:'h-dots'},...ROSTER.map((id,i)=>h('button',{type:'button',class:'h-dot',tabindex:'-1','aria-hidden':'true',onclick:()=>choose(i)})));
   ring.append(ui.canvas,ui.wait,h('div',{class:'h-picks'},...cards),ui.dots,
    h('button',{type:'button',class:'h-arrow prev','aria-label':'Previous character',html:ICON.left,onclick:()=>step(-1)}),h('button',{type:'button',class:'h-arrow next','aria-label':'Next character',html:ICON.right,onclick:()=>step(1)}));
   dragInput();
   ui.go=h('button',{type:'button',class:'h-go',onclick:go,html:'LET’S GO '+ICON.arrow});
   ui.error=h('p',{class:'h-error',role:'alert'});
-  ui.hint=h('p',{class:'h-hint'},'Choose any character to begin.');
+  ui.name=h('p',{class:'h-picked-name','aria-live':'polite','aria-atomic':'true'});
+  ui.hint=h('p',{class:'h-hint'});
   const bottom=h('div',{class:'h-bottom'});bottom.innerHTML=`<svg viewBox="0 0 1672 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C260 64 560 80 900 74C1080 70 1200 60 1290 50L1290 90H0Z" fill="#0b1d45"/><path d="M0 40C260 70 560 86 900 80" stroke="#fff" stroke-width="5" fill="none" opacity=".9"/><path d="M1080 90C1300 70 1500 40 1672 0V90Z" fill="#dc1934"/><path d="M1060 92C1290 70 1500 40 1672 6" stroke="#fff" stroke-width="5" fill="none"/></svg>`;
   selectEl=h('section',{class:'h-select','aria-label':'Choose your character',hidden:true},top,
    h('div',{class:'h-heading'},h('h1',{class:'h-title'},'CHOOSE YOUR ',h('em',{},'CHARACTER')),h('p',{class:'h-sub'},'Pick your look. Explore every possibility.')),
-   ui.form,ui.note,ring,h('div',{class:'h-go-row'},ui.go,ui.hint,ui.error),bottom);
+   ui.form,ui.note,ring,h('div',{class:'h-go-row'},ui.name,ui.go,ui.hint,ui.error),bottom);
   root.append(selectEl);paintSound();
   addEventListener('resize',()=>{if(selectEl&&!selectEl.hidden)kick();});
  }
@@ -170,7 +182,8 @@ window.Home179=(()=>{
   pickOnly=!!pick;selectEl.classList.toggle('pick-only',pickOnly);ui.error.textContent='';
   const local=window.Journey166?.local;
   ui.note.textContent=!pickOnly&&local?'Starting a new game? '+local.firstName+'’s progress stays saved under code '+Journey166.prettyCode+'.':'';ui.note.hidden=!ui.note.textContent;
-  ui.hint.textContent=pickOnly?(firstName?'Welcome back, '+firstName+'! Pick your character to keep going.':'Pick your character to keep going.'):'Choose any character to begin.';
+  ui.hint.hidden=!pickOnly;
+  ui.hint.textContent=pickOnly?(firstName?'Welcome back, '+firstName+'! Pick your character to keep going.':'Pick your character to keep going.'):'';
   homeEl.hidden=true;selectEl.hidden=false;paintCards();
   startPreviews();
   (pickOnly?ui.go:ui.form.elements.firstName).focus({preventScroll:true});
@@ -184,7 +197,16 @@ window.Home179=(()=>{
  const wrap=i=>((i%N)+N)%N;
  function choose(i){selected=wrap(i);let d=i-current;d-=Math.round(d/N)*N;target=current+d;chosen=ROSTER[selected];previews?.cheer(selected);paintCards();kick();}
  function step(d){choose(Math.round(target)+d);}
- function paintCards(){cards.forEach((c,i)=>{const on=i===selected;c.setAttribute('aria-checked',String(on));c.tabIndex=on?0:-1;});ui.dots?.querySelectorAll('.h-dot').forEach((d,i)=>d.classList.toggle('on',i===selected));ring?.classList.toggle('is-ready',!!previews?.has(selected));}
+ function paintCards(){
+  if(ui.name.textContent!==names[chosen])ui.name.textContent=names[chosen];
+  cards.forEach((card,i)=>{
+   const on=i===selected;
+   card.setAttribute('aria-checked',String(on));
+   card.tabIndex=on?0:-1;
+  });
+  ui.dots?.querySelectorAll('.h-dot').forEach((d,i)=>d.classList.toggle('on',i===selected));
+  ring?.classList.toggle('is-ready',!!previews?.has(selected));
+ }
  let dragged=false;
  function dragInput(){
   let startX=0,startCurrent=0,down=false;
@@ -268,7 +290,8 @@ precision highp float;in vec3 vN;in vec2 vUV;in vec3 vP;uniform sampler2D uTex;u
 void main(){vec3 base=texture(uTex,vUV).rgb;vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 v=normalize(uEye-vP);
  float key=max(dot(n,normalize(vec3(-.45,.65,.8))),0.),fill=max(dot(n,normalize(vec3(.7,.2,.55))),0.),sky=.5+.5*n.y;
  vec3 c=base*(vec3(.50,.53,.60)*mix(.78,1.,sky)+vec3(1.,.97,.92)*key*.82+vec3(.78,.86,1.)*fill*.28);
- c+=pow(1.-max(dot(n,v),0.),3.)*vec3(.30,.36,.45);
+ // Tint the rim by the surface so small, dark hair and skin details retain their color.
+ c+=pow(1.-max(dot(n,v),0.),3.)*(base*.24+vec3(.011,.014,.018));
  vec3 s=pow(max(c,vec3(0.)),vec3(1./2.2));float l=dot(s,vec3(.2126,.7152,.0722));o=vec4(clamp(mix(vec3(l),s,1.16)*1.03,0.,1.),1.);}`));
   gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
   const U={};for(const n of ['uVP','uModel','uJoints','uTex','uEye'])U[n]=gl.getUniformLocation(prog,n);
@@ -295,7 +318,7 @@ void main(){float r=length(vL.xz);
   const floorDisc=(()=>{const p=[0,0,0],n=[0,1,0],ix=[];for(let k=0;k<=SEG;k++){const a=k/SEG*Math.PI*2;p.push(Math.sin(a)*1.25,0,Math.cos(a)*1.25);n.push(0,1,0);}for(let k=1;k<=SEG;k++)ix.push(0,k,k+1);return mesh(p,n,ix);})();
   const SIDES=[[.75,.87,.97],[.78,.92,.85],[.97,.86,.78]];
   async function load(i,id){
-   const r=await fetch('./players177/'+id+'.glb?v='+V);if(!r.ok)throw Error('download failed ('+r.status+')');const ab=await r.arrayBuffer();
+   const r=await fetch(modelUrl(id));if(!r.ok)throw Error('download failed ('+r.status+')');const ab=await r.arrayBuffer();
    const dv=new DataView(ab),jl=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,20,jl))),bo=20+jl,bin=new DataView(ab,bo+8,dv.getUint32(bo,true));
    await pageReady;const D=await loadCharacterDecoder();
    const node=j.nodes.find(n=>n.mesh!==undefined&&n.skin!==undefined),pr=j.meshes[node.mesh].primitives[0],{attrs,indices}=decodeCharacterPrimitive(j,bin,pr,D);
@@ -312,7 +335,7 @@ void main(){float r=length(vL.xz);
    const clips={};for(const a of j.animations||[])clips[a.name]=characterClip(j,bin,a);
    const jt=gl.createTexture();resources.push(['texture',jt]);gl.bindTexture(gl.TEXTURE_2D,jt);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,4,skin.joints.length,0,gl.RGBA,gl.FLOAT,null);
    for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
-   const pa=j.accessors[pr.attributes.POSITION],lo=pa.min,hi=pa.max,bindWorld=[];for(const k of order)bindWorld[k]=mm(bindWorld[parents.get(k)]||IDENTITY,trs(j.nodes[k]));
+   const bounds=j.extras?.crowdAppearanceV11?.bodyBounds||j.accessors[pr.attributes.POSITION],lo=bounds.min,hi=bounds.max,bindWorld=[];for(const k of order)bindWorld[k]=mm(bindWorld[parents.get(k)]||IDENTITY,trs(j.nodes[k]));
    const hip=skin.joints[0];
    models[i]={j,vao,count:indices.length,tex,jt,joints:skin.joints,ibm:accessor(j,bin,skin.inverseBindMatrices),data:new Float32Array(skin.joints.length*16),parents,order,clips,
     lo,hi,bindHip:[bindWorld[hip][12],bindWorld[hip][14]],clip:'idle',start:performance.now()/1000-Math.random()*3,prev:null,blendStart:0,lastDrawn:-1};
@@ -373,7 +396,7 @@ void main(){float r=length(vL.xz);
  }
 
  return {
-  mount,ROSTER,DEFAULT,
+  mount,ROSTER,DEFAULT,modelUrl,
   // The character the player will be: resolves once the student has chosen
   // (straight away when the home page is skipped).
   character:()=>choice,

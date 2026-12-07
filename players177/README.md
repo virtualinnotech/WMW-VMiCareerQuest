@@ -1,19 +1,20 @@
 # Player characters (177, 179)
 
 The student plays as one of eight kids, chosen on the character select page
-(home179). They come from the "Mega Bundle Stylized Children Characters" pack,
-in the order of the character select art:
+(home179). The named carousel and venue load the same playable GLB. Each updated model is derived from its corresponding supplied “Mega Bundle Stylized Children Characters” model. Slot IDs still restore saved selections.
 
-| id | look |
-| --- | --- |
-| kid01 | denim jacket, white hoodie, jeans, ponytail |
-| kid02 | yellow hoodie, daisy tee, jeans |
-| kid03 | blue and white hoodie, shorts |
-| kid04 | varsity jacket, white hoodie, black pants |
-| kid05 | purple hoodie, denim shorts |
-| kid06 | cap, blue jacket, black pants |
-| kid07 | varsity jacket, green hoodie |
-| kid08 | olive jacket, khaki cargo pants |
+| File | Picker name | Current look |
+| --- | --- | --- |
+| kid01.glb | Maya | High puff, cropped rust corduroy overshirt, butter hoodie, indigo jeans |
+| kid02.glb | Mei | Asymmetric half-up lob, brass barrettes, coral zip hoodie, graphic tee |
+| kid03.glb | Theo | Ribbed beanie, green mountain-print hoodie, khaki shorts |
+| kid04.glb | Rafael | Swept crop, rectangular glasses, forest varsity jacket, dark trousers |
+| kid05.glb | Hana | Chin-length side-parted bob, gold barrettes, berry sweatshirt and slate shorts |
+| kid06.glb | Miles | Short twists beneath a backward cap, ochre jacket, mountain tee and cargos |
+| kid07.glb | Julian | Short swept side part, plum plaid overshirt with a collar over a sky hoodie |
+| kid08.glb | Priya | Crown knot and side braid, long plum knit hoodie, crossbody pouch, blue-gray cargos |
+
+The original pack build instructions below describe the source assets. Rebuilding directly from that pack produces the earlier appearance. Keep the edited playable and matching crowd GLBs together for this lineup. The playable GLBs retain their rigs, skin binds and animation channels. Their original body bounds preserve their game scale, centering and gait speed.
 
 Every kid is reshaped to kid04's proportions (smaller head, arms, legs and
 torso matched, torso and limbs slimmed; hands, measured on the mesh, go only

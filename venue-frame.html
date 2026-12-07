@@ -12,7 +12,7 @@ for(const name of ['localStorage','sessionStorage'])try{window[name].getItem('mc
 </script>
 <script src="./desktop141/device.js?v=141"></script>
 <link rel="stylesheet" href="./loading155/loading.css?v=158">
-<link rel="stylesheet" href="./home179/home.css?v=20261116-lastname190">
+<link rel="stylesheet" href="./home179/home.css?v=20261207-lineup">
 <link rel="preload" as="image" href="./loading155/art/front-entrance.webp">
 <link rel="preload" as="image" href="./loading155/title158.png">
 <script src="./loading155/loading.js?v=20261027-home179"></script>
@@ -175,7 +175,7 @@ body>header .brand img.brand-virtual179{width:auto;height:52px;aspect-ratio:3092
  </div><div id="spinner" hidden></div>
 </div>
 <script>Loading155.mount();</script>
-<script src="./home179/home.js?v=20261116-lastname190"></script>
+<script src="./home179/home.js?v=20261207-lineup-final"></script>
 <script>Home179.mount();</script>
 
 <div id="skillHud" aria-hidden="true"><div id="skillHudRows"></div></div>
@@ -2168,7 +2168,7 @@ function decodeCharacterPrimitive(j,bin,pr,D){
 function characterClip(j,bin,a){const samp=a.samplers.map(s=>({times:accessor(j,bin,s.input),values:accessor(j,bin,s.output),interpolation:s.interpolation||'LINEAR'}));return{name:a.name,duration:Math.max(...samp.map(s=>s.times[s.times.length-1])),channels:a.channels.map(c=>({node:c.target.node,path:c.target.path,...samp[c.sampler]}))};}
 async function loadCharacterModelRaw18(id,D){
  if(gl.isContextLost())throw Error("The graphics context has reset. Restart the empty venue.");MCQDiagnostics18.stage="loading model "+id;
- let ab;if(isPlayerModel177(id)){const response=await fetch('./players177/'+id+'.glb?v=185');if(!response.ok)throw Error('Missing players177/'+id+'.glb');ab=await response.arrayBuffer();}else if(isNewStudent(id)){const response=await fetch('./students17/'+id+'.glb?motion=19',{cache:'no-cache'});if(!response.ok)throw Error('Missing students17/'+id+'.glb. Copy the students17 folder beside index.html.');ab=await response.arrayBuffer();}else{const data=$('character-'+id).textContent.trim(),gz=decodeBase64Bytes(data);ab=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();}const{json:j,bin}=parseGLB(ab);if(isNewStudent(id)&&!j.extras?.motionRevision19)throw Error('Old animation file for '+id+'. Replace the students17 folder with the DEV19 models and refresh.');
+ let ab;if(isPlayerModel177(id)){const response=await fetch(window.Home179?.modelUrl?.(id)||'./players177/'+id+'.glb?v=185');if(!response.ok)throw Error('Missing players177/'+id+'.glb');ab=await response.arrayBuffer();}else if(isNewStudent(id)){const response=await fetch('./students17/'+id+'.glb?motion=19',{cache:'no-cache'});if(!response.ok)throw Error('Missing students17/'+id+'.glb. Copy the students17 folder beside index.html.');ab=await response.arrayBuffer();}else{const data=$('character-'+id).textContent.trim(),gz=decodeBase64Bytes(data);ab=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();}const{json:j,bin}=parseGLB(ab);if(isNewStudent(id)&&!j.extras?.motionRevision19)throw Error('Old animation file for '+id+'. Replace the students17 folder with the DEV19 models and refresh.');
  const parents=new Map(),order=[];j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));function visit(i){order.push(i);for(const c of j.nodes[i].children||[])visit(c);}for(const r of j.scenes[j.scene||0].nodes)visit(r);
  const clips=(j.animations||[]).map(a=>characterClip(j,bin,a));const pick=word=>clips.find(c=>new RegExp(word,'i').test(c.name));
  const model={id,j,order,parents,clips,idle:pick('idle'),walk:pick('walk'),back:pick('backward'),wave:pick('wave'),run:isPlayerModel177(id)?pick('run'):null,parts:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],skins:j.skins.map(s=>({...s,ibm:accessor(j,bin,s.inverseBindMatrices)}))};

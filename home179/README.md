@@ -4,8 +4,10 @@ The student fair (/student) opens on a home page while the fair loads behind
 it:
 
 - **New Game** opens Choose Your Character: first name, last name and
-  school above a 3D carousel of the eight kids (`players177/kid01-08.glb`).
-  "Let's go" makes the student's game code (journey166), shows it, and the
+  school above a 3D carousel of the eight kids (`players177/kid01-08.glb`):
+  Maya, Mei, Theo, Rafael, Hana, Miles, Julian and Priya (kid01 ... kid08; the
+  picked kid's name shows above "Let's go", and saved journeys keep the kid's
+  id). "Let's go" makes the student's game code (journey166), shows it, and the
   student enters the fair as that kid.
 - **Resume Game** continues this computer's journey, or takes a code. The
   character comes back with the progress (it is saved with it as
