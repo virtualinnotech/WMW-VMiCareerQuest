@@ -2,8 +2,8 @@
  * The student fair opens on a home page (the DeVos Place night picture, the
  * Virtual MiCareerQuest logo, New Game / Resume Game / Settings) while the
  * fair keeps loading behind it.
- * - New Game: Choose Your Character. Above a 3D carousel of the eight kid
- *   characters (players177/kid01-08.glb, drawn live with the game's own Draco
+ * - New Game: Choose Your Character. Above a 3D carousel of the sixteen kid
+ *   characters (players177/kid01-16.glb, drawn live with the game's own Draco
  *   decoder) the student types a first name, last name and school; "Let's
  *   go" makes their journey code (journey166) and remembers the character.
  * - Resume Game: continue this computer's journey or type a code; progress
@@ -33,15 +33,16 @@ window.Sound179=(()=>{
 
 window.Home179=(()=>{
  const KEY='mcqCharacter179',DEFAULT='kid01';
+ // kid01-08 are the original eight from the pack; kid09-16 the redesigned, named lineup.
+ const ROSTER=Array.from({length:16},(_,i)=>'kid'+String(i+1).padStart(2,'0'));
  const names={
-  kid01:'Maya', kid02:'Mei', kid03:'Theo', kid04:'Rafael',
-  kid05:'Hana', kid06:'Miles', kid07:'Julian', kid08:'Priya'
+  kid09:'Maya', kid10:'Mei', kid11:'Theo', kid12:'Rafael',
+  kid13:'Hana', kid14:'Miles', kid15:'Julian', kid16:'Priya'
  };
- const ROSTER=Object.keys(names);
- // Stable IDs restore saved journeys. Both renderers fetch the same version for a student.
+ // Stable IDs restore saved journeys. Both renderers fetch the same version for a
+ // student; the originals keep the version their files have always had.
  function modelUrl(id){
-  const isRosterMember=ROSTER.includes(id.replace(/-crowd$/,''));
-  const revision=isRosterMember?'20261207-lineup-final':'185';
+  const revision=names[id.replace(/-crowd$/,'')]?'20261207-lineup2':'185';
   return './players177/'+id+'.glb?v='+revision;
  }
  const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}}};
@@ -160,7 +161,7 @@ window.Home179=(()=>{
   ui.note=h('p',{class:'h-who-note'});
   ring=h('div',{class:'h-ring',role:'radiogroup','aria-label':'Characters'});
   ui.canvas=h('canvas',{class:'h-stage','aria-hidden':'true'});ui.wait=h('span',{class:'h-wait','aria-hidden':'true'});
-  cards=ROSTER.map((id,i)=>h('button',{type:'button',class:'h-pick',role:'radio','aria-label':names[id],onclick:()=>choose(i)}));
+  cards=ROSTER.map((id,i)=>h('button',{type:'button',class:'h-pick',role:'radio','aria-label':names[id]||'Character '+String(i+1).padStart(2,'0'),onclick:()=>choose(i)}));
   ui.dots=h('div',{class:'h-dots'},...ROSTER.map((id,i)=>h('button',{type:'button',class:'h-dot',tabindex:'-1','aria-hidden':'true',onclick:()=>choose(i)})));
   ring.append(ui.canvas,ui.wait,h('div',{class:'h-picks'},...cards),ui.dots,
    h('button',{type:'button',class:'h-arrow prev','aria-label':'Previous character',html:ICON.left,onclick:()=>step(-1)}),h('button',{type:'button',class:'h-arrow next','aria-label':'Next character',html:ICON.right,onclick:()=>step(1)}));
@@ -198,7 +199,8 @@ window.Home179=(()=>{
  function choose(i){selected=wrap(i);let d=i-current;d-=Math.round(d/N)*N;target=current+d;chosen=ROSTER[selected];previews?.cheer(selected);paintCards();kick();}
  function step(d){choose(Math.round(target)+d);}
  function paintCards(){
-  if(ui.name.textContent!==names[chosen])ui.name.textContent=names[chosen];
+  const label=names[chosen]||'';
+  if(ui.name.textContent!==label)ui.name.textContent=label;
   cards.forEach((card,i)=>{
    const on=i===selected;
    card.setAttribute('aria-checked',String(on));
@@ -232,7 +234,7 @@ window.Home179=(()=>{
   try{previews=await Stage(ui.canvas);}catch(e){console.warn('Character previews:',e.message);previews=null;}
   if(!previews){ring.classList.add('is-ready');return;}
   // The chosen character first, then outward from it.
-  const order=[0,1,-1,2,-2,3,-3,4].map(d=>wrap(selected+d));let next=0;const worker=async()=>{while(next<order.length){const i=order[next++];try{await previews.load(i,ROSTER[i]);}catch(e){console.warn('Character preview',ROSTER[i],e.message);}paintCards();}};worker();worker();
+  const order=[...new Set(Array.from({length:N},(_,k)=>wrap(selected+(k%2?(k+1)/2:-k/2))))];let next=0;const worker=async()=>{while(next<order.length){const i=order[next++];try{await previews.load(i,ROSTER[i]);}catch(e){console.warn('Character preview',ROSTER[i],e.message);}paintCards();}};worker();worker();
  }
 
  // ---------- let's go ----------
@@ -359,7 +361,9 @@ void main(){float r=length(vL.xz);
   const look=(e,c)=>{const z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]],zl=Math.hypot(...z);z.forEach((v,k)=>z[k]=v/zl);const x=[z[2],0,-z[0]],xl=Math.hypot(...x);x.forEach((v,k)=>x[k]=v/xl);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
    return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1];};
   // Camera solved so the front platform and the back row's heads both fit, front kid as large as possible.
-  const R=1.9,PR=.34,PH=.07*.75,eye=[0,1.4,R+3.0],aim=[0,.35,1.0];
+  // The circle grows with the roster so neighbours keep their spacing; the camera keeps the same view of
+  // the front kid, and the far side of a larger circle turns into view with the arrows.
+  const R=Math.max(1.9,ROSTER.length*.16),PR=.34,PH=.07*.75,eye=[0,1.4,R+3.0],aim=[0,.35,R-.9];
   const yawAt=(x,z)=>Math.atan2(eye[0]-x,eye[2]-z);
   let VP=null,spots=[];   // set on the first frame (the game's helpers load with the page)
   function resize(){const w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}W=w;H=h;}

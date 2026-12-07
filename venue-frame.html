@@ -12,7 +12,7 @@ for(const name of ['localStorage','sessionStorage'])try{window[name].getItem('mc
 </script>
 <script src="./desktop141/device.js?v=141"></script>
 <link rel="stylesheet" href="./loading155/loading.css?v=158">
-<link rel="stylesheet" href="./home179/home.css?v=20261207-lineup">
+<link rel="stylesheet" href="./home179/home.css?v=20261207-roster16">
 <link rel="preload" as="image" href="./loading155/art/front-entrance.webp">
 <link rel="preload" as="image" href="./loading155/title158.png">
 <script src="./loading155/loading.js?v=20261027-home179"></script>
@@ -175,7 +175,7 @@ body>header .brand img.brand-virtual179{width:auto;height:52px;aspect-ratio:3092
  </div><div id="spinner" hidden></div>
 </div>
 <script>Loading155.mount();</script>
-<script src="./home179/home.js?v=20261207-lineup-final"></script>
+<script src="./home179/home.js?v=20261207-roster16"></script>
 <script>Home179.mount();</script>
 
 <div id="skillHud" aria-hidden="true"><div id="skillHudRows"></div></div>
@@ -2097,9 +2097,9 @@ const isNewStudent=id=>NEW_STUDENT_FILES.includes(id);
 // idle, walk, backward walk, run and sit clips. Brad stays for the crowd and is
 // the player only if this file cannot load.
 // The kids (and their lighter crowd copies, kidNN-crowd) load from players177 at kid height.
-const PLAYER_MODEL177='player_boy',isPlayerModel177=id=>id===PLAYER_MODEL177||/^kid0[1-8](-crowd)?$/.test(id)||/^npc\d\d-crowd$/.test(id);
-// Crowd kids: the eight from the character select and the thirteen extra NPCs (182).
-const isCrowdKid179=id=>/^(kid0[1-8]|npc\d\d)-crowd$/.test(id||'');
+const PLAYER_MODEL177='player_boy',isPlayerModel177=id=>id===PLAYER_MODEL177||/^kid(0[1-9]|1[0-6])(-crowd)?$/.test(id)||/^npc\d\d-crowd$/.test(id);
+// Crowd kids: the sixteen from the character select and the extra NPCs (182).
+const isCrowdKid179=id=>/^(kid(0[1-9]|1[0-6])|npc\d\d)-crowd$/.test(id||'');
 const CHARACTER_HEIGHT=.72;
 // The student characters are kids: about 78% of the adults' height. The
 // collision body stays the same size; the camera aims at the kid's head.
@@ -2135,12 +2135,12 @@ function playerHeadLift178(){const k=characterState.player&&isPlayerModel177(cha
 // simulated x/z position). It looks up whichever sector's floor a given
 // x/z falls on, so the shrink stays local to a sector that actually grew
 // past its hand-tuned default instead of applying venue-wide.
-// The venue crowd is the eight kids from the character select (179), exactly as
+// The venue crowd is the sixteen kids from the character select (179), exactly as
 // they look there, in crowd copies (full mesh close by, lighter meshes for the
 // middle and far distances, idle and walk), with the adults as volunteers,
 // chaperones and booth staff. The older scanned students (students17) are no
 // longer loaded.
-const KID_FILES179=['kid01','kid02','kid03','kid04','kid05','kid06','kid07','kid08'].map(id=>id+'-crowd');
+const KID_FILES179=Array.from({length:16},(_,i)=>'kid'+String(i+1).padStart(2,'0')+'-crowd');
 // Eleven more kids who are only ever in the crowd (players177/npcNN-crowd.glb), npc02 being the denim boy.
 // npc01 (pink sunflower shirt, pink headband) and npc06 (the schoolboy in uniform and tie) were removed
 // from the game at the owner's request.
@@ -4683,7 +4683,7 @@ function revealStudentGamification(){
 <script src="./city106/street128/bike-data.js?v=20261016-street128"></script>
 <script src="./city106/street128/docks.js?v=20261016-materials129"></script>
 <script src="./visitors100/scooter.js?v=20261027-gait179"></script>
-<script src="./fall173/fall.js?v=20261027-gait179"></script>
+<script src="./fall173/fall.js?v=20261207-roster16"></script>
 <link rel="stylesheet" href="./boothmedia162/media.css?v=20261022-media162">
 <script src="./boothmedia162/media.js?v=20261022-media162"></script>
 <script src="./visitors100/wayfinder103.js?v=20261022-pacing164"></script>

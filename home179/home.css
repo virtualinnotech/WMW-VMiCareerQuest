@@ -101,7 +101,7 @@
 #home179 .h-go:active{transform:translateY(2px)}
 #home179 .h-go:disabled{opacity:.7;cursor:progress}
 #home179 .h-go svg{width:1em;height:1em}
-#home179 .h-picked-name{margin:0 0 .7vh;color:var(--navy);font-size:clamp(16px,2.6vh,26px);font-weight:800;line-height:1.1}
+#home179 .h-picked-name{margin:0 0 .7vh;min-height:1.1em;color:var(--navy);font-size:clamp(16px,2.6vh,26px);font-weight:800;line-height:1.1}
 #home179 .h-hint{margin:1vh 0 0;font-size:clamp(12px,2vh,18px);font-weight:500;color:#3a4a66}
 #home179 .h-go-row .h-error{text-align:center;max-width:min(92vw,640px)}
 #home179 .h-bottom{position:absolute;left:0;right:0;bottom:0;height:clamp(40px,9vh,90px);pointer-events:none;z-index:1}

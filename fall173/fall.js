@@ -22,7 +22,9 @@ window.Fall173=(()=>{
   try{
    while(!characterState.player?.model)await new Promise(r=>setTimeout(r,500));
    // Each player rig has its own retargeted copy (player_boy-fall.json for the denim boy, kid01-fall.json and on for the kids).
-   const model=characterState.player.model,url=model.j.extras?.player177?.falls||(/^kid0[1-8]$/.test(model.id)?'./fall173/'+model.id+'-fall.json':'./fall173/brad-fall.json');
+   // kid09-16 are kid01-08 redesigned on the same rigs, so they share those falls.
+   const model=characterState.player.model,n=+(/^kid(\d\d)$/.exec(model.id)?.[1]||0),kid=n>=1&&n<=16?'kid'+String(n>8?n-8:n).padStart(2,'0'):null;
+   const url=model.j.extras?.player177?.falls||(kid?'./fall173/'+kid+'-fall.json':'./fall173/brad-fall.json');
    const response=await fetch(url+'?v=181');if(!response.ok)throw Error('Fall animation missing');
    attach(model,await response.json());ready=true;
   }catch(e){error=e.message;console.warn('Fall173',e.message);}

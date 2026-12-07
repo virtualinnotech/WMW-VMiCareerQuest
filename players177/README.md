@@ -1,20 +1,40 @@
 # Player characters (177, 179)
 
-The student plays as one of eight kids, chosen on the character select page
-(home179). The named carousel and venue load the same playable GLB. Each updated model is derived from its corresponding supplied “Mega Bundle Stylized Children Characters” model. Slot IDs still restore saved selections.
+The student plays as one of sixteen kids, chosen on the character select page
+(home179). kid01-08 come from the "Mega Bundle Stylized Children Characters"
+pack, in the order of the character select art:
 
-| File | Picker name | Current look |
+| id | look |
+| --- | --- |
+| kid01 | denim jacket, white hoodie, jeans, ponytail |
+| kid02 | yellow hoodie, daisy tee, jeans |
+| kid03 | blue and white hoodie, shorts |
+| kid04 | varsity jacket, white hoodie, black pants |
+| kid05 | purple hoodie, denim shorts |
+| kid06 | cap, blue jacket, black pants |
+| kid07 | varsity jacket, green hoodie |
+| kid08 | olive jacket, khaki cargo pants |
+
+kid09-16 are a redesigned lineup (supplied 2026-12-07), each made from the
+kid eight places before it (kid09 from kid01, and so on). They keep that
+kid's rig, skin binds, animations and body bounds, so game scale, centering,
+gait speed and falls are the same (fall173/fall.js gives kid09 kid01's fall,
+and so on). The character page shows their names:
+
+| id | name | look |
 | --- | --- | --- |
-| kid01.glb | Maya | High puff, cropped rust corduroy overshirt, butter hoodie, indigo jeans |
-| kid02.glb | Mei | Asymmetric half-up lob, brass barrettes, coral zip hoodie, graphic tee |
-| kid03.glb | Theo | Ribbed beanie, green mountain-print hoodie, khaki shorts |
-| kid04.glb | Rafael | Swept crop, rectangular glasses, forest varsity jacket, dark trousers |
-| kid05.glb | Hana | Chin-length side-parted bob, gold barrettes, berry sweatshirt and slate shorts |
-| kid06.glb | Miles | Short twists beneath a backward cap, ochre jacket, mountain tee and cargos |
-| kid07.glb | Julian | Short swept side part, plum plaid overshirt with a collar over a sky hoodie |
-| kid08.glb | Priya | Crown knot and side braid, long plum knit hoodie, crossbody pouch, blue-gray cargos |
+| kid09 | Maya | High puff, cropped rust corduroy overshirt, butter hoodie, indigo jeans |
+| kid10 | Mei | Asymmetric half-up lob, brass barrettes, coral zip hoodie, graphic tee |
+| kid11 | Theo | Ribbed beanie, green mountain-print hoodie, khaki shorts |
+| kid12 | Rafael | Swept crop, rectangular glasses, forest varsity jacket, dark trousers |
+| kid13 | Hana | Chin-length side-parted bob, gold barrettes, berry sweatshirt and slate shorts |
+| kid14 | Miles | Short twists beneath a backward cap, ochre jacket, mountain tee and cargos |
+| kid15 | Julian | Short swept side part, plum plaid overshirt with a collar over a sky hoodie |
+| kid16 | Priya | Crown knot and side braid, long plum knit hoodie, crossbody pouch, blue-gray cargos |
 
-The original pack build instructions below describe the source assets. Rebuilding directly from that pack produces the earlier appearance. Keep the edited playable and matching crowd GLBs together for this lineup. The playable GLBs retain their rigs, skin binds and animation channels. Their original body bounds preserve their game scale, centering and gait speed.
+The pack build instructions below make kid01-08. kid09-16 (and their crowd
+copies) were edited outside that build: keep each playable GLB with its
+matching crowd GLB.
 
 Every kid is reshaped to kid04's proportions (smaller head, arms, legs and
 torso matched, torso and limbs slimmed; hands, measured on the mesh, go only
