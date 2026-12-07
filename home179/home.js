@@ -196,7 +196,7 @@ window.Home179=(()=>{
  // the front.
  const N=ROSTER.length,STEP=Math.PI*2/N;
  const wrap=i=>((i%N)+N)%N;
- function choose(i){selected=wrap(i);let d=i-current;d-=Math.round(d/N)*N;target=current+d;chosen=ROSTER[selected];previews?.cheer(selected);paintCards();kick();}
+ function choose(i){selected=wrap(i);let d=i-current;d-=Math.round(d/N)*N;target=current+d;chosen=ROSTER[selected];paintCards();kick();}
  function step(d){choose(Math.round(target)+d);}
  function paintCards(){
   const label=names[chosen]||'';
@@ -340,20 +340,15 @@ void main(){float r=length(vL.xz);
    const bounds=j.extras?.crowdAppearanceV11?.bodyBounds||j.accessors[pr.attributes.POSITION],lo=bounds.min,hi=bounds.max,bindWorld=[];for(const k of order)bindWorld[k]=mm(bindWorld[parents.get(k)]||IDENTITY,trs(j.nodes[k]));
    const hip=skin.joints[0];
    models[i]={j,vao,count:indices.length,tex,jt,joints:skin.joints,ibm:accessor(j,bin,skin.inverseBindMatrices),data:new Float32Array(skin.joints.length*16),parents,order,clips,
-    lo,hi,bindHip:[bindWorld[hip][12],bindWorld[hip][14]],clip:'idle',start:performance.now()/1000-Math.random()*3,prev:null,blendStart:0,lastDrawn:-1};
+    lo,hi,bindHip:[bindWorld[hip][12],bindWorld[hip][14]],start:performance.now()/1000-Math.random()*3,lastDrawn:-1};
    kick();
   }
-  function cheer(i){const m=models[i];if(m?.clips.cheer)setClip(m,'cheer');}
-  function setClip(m,name){m.prev=m.pose?m.pose.map(p=>({translation:p.translation.slice(),rotation:p.rotation.slice(),scale:p.scale.slice()})):null;m.clip=name;m.start=performance.now()/1000;m.blendStart=m.start;}
+  // Every kid stands in their idle; picking one turns the circle and lights their platform.
   function animate(m,t){
-   let clip=m.clips[m.clip]||m.clips.idle,time=t-m.start;
-   if(m.clip==='cheer'&&time>=clip.duration){setClip(m,'idle');clip=m.clips.idle;time=0;}
-   time=m.clip==='cheer'?Math.min(time,clip.duration):time%Math.max(.001,clip.duration);
+   const clip=m.clips.idle,time=(t-m.start)%Math.max(.001,clip.duration);
    const pose=m.j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]}));
    for(const ch of clip.channels){if(!pose[ch.node]||!['translation','rotation','scale'].includes(ch.path))continue;pose[ch.node][ch.path]=sampleLandmarkChannel(ch,time);}
-   const blend=m.prev?Math.min(1,(t-m.blendStart)/.25):1;
-   if(blend<1)pose.forEach((p,k)=>{const q=m.prev[k];if(!q)return;p.rotation=quaternionSlerp(q.rotation,p.rotation,blend);p.translation=q.translation.map((x,a)=>x+(p.translation[a]-x)*blend);});else m.prev=null;
-   m.pose=pose;const world=[];for(const k of m.order)world[k]=mm(world[m.parents.get(k)]||IDENTITY,trs(pose[k]));
+   const world=[];for(const k of m.order)world[k]=mm(world[m.parents.get(k)]||IDENTITY,trs(pose[k]));
    const hw=world[m.joints[0]],dx=hw[12]-m.bindHip[0],dz=hw[14]-m.bindHip[1];
    for(let k=0;k<m.joints.length;k++){const mat=mm(world[m.joints[k]],m.ibm.subarray(k*16,k*16+16));mat[12]-=dx;mat[14]-=dz;m.data.set(mat,k*16);}
   }
@@ -396,7 +391,7 @@ void main(){float r=length(vL.xz);
   function hit(px,py){let best=-1,bestDepth=Infinity;if(!VP)return best;for(const s of spots){const [fx,fy,depth]=project(s.x,0,s.z),[,hy]=project(s.x,1.05,s.z),[ex]=project(s.x+PR,0,s.z),half=Math.abs(ex-fx);
    if(px>fx-half&&px<fx+half&&py>hy&&py<fy+half*.4&&depth<bestDepth){best=s.i;bestDepth=depth;}}return best;}
   function dispose(){for(const [kind,r] of resources)kind==='vao'?gl.deleteVertexArray(r):kind==='buffer'?gl.deleteBuffer(r):gl.deleteTexture(r);gl.deleteProgram(prog);gl.deleteProgram(flat);gl.getExtension('WEBGL_lose_context')?.loseContext();}
-  return {load,draw,cheer,hit,dispose,has:i=>!!models[i],get loaded(){return models.filter(Boolean).length;}};
+  return {load,draw,hit,dispose,has:i=>!!models[i],get loaded(){return models.filter(Boolean).length;}};
  }
 
  return {

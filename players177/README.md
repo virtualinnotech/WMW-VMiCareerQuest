@@ -86,8 +86,8 @@ Clips, by the names the game picks: `idle`, `walk` (W), `walk_backward`
 (Walking played in reverse, S), `run` (Slow Run, Shift + W; kids 03, 05 and
 08 have none in the pack, so they borrow kid04's or kid01's, retargeted bone
 by bone; kid02's idle is kid01's Standing Idle, since her own leaned back and
-breathed hard) and `cheer` (a wave or a jump, played when picked in the
-carousel). Falls use `fall173/kidNN-fall.json`.
+breathed hard) and `cheer` (a wave or a jump; no longer played: the character
+page keeps every kid in their idle). Falls use `fall173/kidNN-fall.json`.
 
 To rebuild from the pack (unzip its GLB.zip and ANIMATIONS.zip into one folder):
 

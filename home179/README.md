@@ -27,8 +27,8 @@ Google Fonts, falling back to the system font.
 The carousel is one WebGL2 scene: the kids stand on round platforms around a
 circle (wider with more kids, so neighbours keep their spacing) seen from the
 front and a little above (the back row smaller
-and higher), all facing the viewer; the chosen kid's platform glows blue and
-they wave or jump. Arrows, the dots, dragging, arrow keys or clicking a kid
+and higher), all facing the viewer and standing in their idle; the chosen kid's
+platform glows blue. Arrows, the dots, dragging, arrow keys or clicking a kid
 turn the circle. Models are decoded with the game's own Draco decoder, the
 chosen kid first. Its graphics memory is freed when the student enters the
 fair.
