@@ -39,10 +39,11 @@ window.Home179=(()=>{
   kid09:'Maya', kid10:'Mei', kid11:'Theo', kid12:'Rafael',
   kid13:'Hana', kid14:'Miles', kid15:'Julian', kid16:'Priya'
  };
- // Stable IDs restore saved journeys. Both renderers fetch the same version for a
- // student; the originals keep the version their files have always had.
+ // Stable IDs restore saved journeys. The picker and venue share each model URL.
  function modelUrl(id){
-  const revision=names[id.replace(/-crowd$/,'')]?'20261207-lineup2':'185';
+  const playerId=id.replace(/-crowd$/,'');
+  if(playerId==='kid03'||playerId==='kid11')return './players177/'+id+'.glb?v=20261208-hoodie-fit';
+  const revision=names[playerId]?'20261207-lineup2':'185';
   return './players177/'+id+'.glb?v='+revision;
  }
  const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}}};
