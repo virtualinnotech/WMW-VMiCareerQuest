@@ -1,0 +1,137 @@
+/* Student PC workshop only: neutral Apple-style light chrome. The 3D scene,
+   simulated displays, and assembly clues remain authored as game content. */
+@media (forced-colors:none) {
+ :root {
+  color-scheme:light;
+  --light-ink:#1d1d1f;--light-muted:#56565d;--light-subtle:#64646b;
+  --light-window:#f5f5f7;--light-sidebar:#efeeed;--light-page:#fff;
+  --light-rule:#d9d9de;--light-accent:#0067d9;--light-accent-hover:#0058bd;
+  --light-selected:#0071e9;--light-soft-blue:#e8f2ff;
+  --light-control:linear-gradient(#fffffffa,#f2f2f5f2);
+  --light-shadow:0 1px 2px #20212a16,inset 0 1px 0 #fff;
+  --light-float:0 14px 35px #181b2533,inset 0 1px 0 #fff;
+  --light-card:#fbfbfdf7;--light-screen-glass:linear-gradient(150deg,#ffffffeb,#f3f3f6df);
+  --pc-ink:var(--light-ink);--pc-secondary:var(--light-muted);--pc-surface-solid:var(--light-window);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  background:var(--light-window);color:var(--light-ink);
+ }
+ body :is(header,nav,footer) {color:var(--light-ink);border-color:var(--light-rule);border-radius:0;box-shadow:none;}
+ body>header {background:linear-gradient(#fdfdfd,#f4f4f6);}
+ body>header h1 {font-size:clamp(18px,2.05vw,27px);font-weight:720;}
+ body>header small {color:var(--light-muted);letter-spacing:.075em;}
+ body>nav {gap:6px;background:#f6f6f8;}
+ body>footer {background:var(--light-window);color:var(--light-muted);font-size:11px;}
+ body>nav [data-phase],body>nav [data-phase].done {
+  border:1px solid transparent;border-radius:9px;background:transparent;
+  color:var(--light-subtle);
+ }
+ body>nav [data-phase].done {color:var(--light-ink);}
+ body>nav [data-phase].active {
+  background:#dcecff;color:#074c9a;border-color:#bddbff;box-shadow:none;
+ }
+ #build-list,#lesson {border-color:var(--light-rule);border-radius:0;box-shadow:none;scrollbar-color:#bababf transparent;scrollbar-width:thin;}
+ #build-list {background:var(--light-sidebar);color:var(--light-ink);}
+ #lesson {background:var(--light-page);color:var(--light-ink);}
+ #build-list .list-heading {
+  border:0;border-bottom:1px solid var(--light-rule);border-radius:0;
+  background:var(--light-sidebar);box-shadow:none;
+ }
+ .list-heading span,body small,#lesson :is(#collection-selected,#detail) {color:var(--light-muted);}
+ .list-heading h2,#lesson h2 {font-weight:730;letter-spacing:-.023em;}
+ #hardware-list {padding:7px 8px 10px;}
+ #hardware-list li {margin:2px 0;border:1px solid transparent;border-radius:9px;}
+ #hardware-list li:not(.current):not(.installed) {background:transparent;}
+ #hardware-list img {background:#f9f9fa;border:1px solid #0000000d;border-radius:9px;}
+ #hardware-list :is(li small,.hardware-mark) {color:var(--light-muted);}
+ #hardware-list li.installed {background:transparent;}
+ #hardware-list li.installed :is(small,.hardware-mark) {color:#226a3d;font-weight:680;}
+ #hardware-list li.current {background:var(--light-selected);color:#fff;border-color:#005dbf;}
+ #hardware-list li.current strong,#hardware-list li.current :is(small,.hardware-mark) {color:#fff;}
+ #hardware-list li.current img {background:#fafbff;}
+ #lesson :is(#spec,#source) {color:#005cb7;}
+ #lesson #source:focus-visible {text-decoration:underline;}
+ #lesson #detail:not(:empty) {padding:9px 11px;border-left:3px solid #9a9aa6;border-radius:4px;background:#f4f4f7;}
+ #lesson .ready-part {color:var(--light-ink);}
+ body #lesson #feedback:not(:empty) {color:#7c3907;background:#fff5e9;border-color:#eac49d;}
+ body #lesson #feedback.success:not(:empty) {color:#205634;background:#ecf7ee;border-color:#afd3b5;}
+ body :is(#lesson,nav) progress,.view-tools label input {accent-color:var(--light-accent);}
+ body :is(.header-actions,.view-tools,#lesson,#build-sheet,#reset-dialog,#pc-collection) button:not(.needs-alignment),
+ body:not(.monitor-race) #race-controls button,#display-build {
+  border:1px solid #cbccd2;border-top-color:#e8e8ec;border-radius:10px;background:var(--light-control);
+  color:var(--light-ink);box-shadow:var(--light-shadow);font-weight:630;
+ }
+ body :is(.header-actions,.view-tools,#lesson,#build-sheet,#reset-dialog,#pc-collection) button:not(.needs-alignment):hover:not(:disabled),
+ body:not(.monitor-race) #race-controls button:hover:not(:disabled),#display-build:hover:not(:disabled) {
+  background:#eaf2ff;border-color:#abc8eb;
+ }
+ body :is(.header-actions,.view-tools,#lesson,#build-sheet,#reset-dialog,#pc-collection) button:not(.needs-alignment):active:not(:disabled),
+ body:not(.monitor-race) #race-controls button:active:not(:disabled),#display-build:active:not(:disabled) {
+  background:#dcecff;box-shadow:inset 0 1px 3px #26385726;
+ }
+ body :is(#lesson,#reset-dialog) button.primary,body:not(.monitor-race) #race-controls button.race-ready,#display-build {
+  color:#fff;background:var(--light-accent);border-color:#005cc3;box-shadow:0 1px 2px #0051b13b,inset 0 1px 0 #ffffff24;
+ }
+ body :is(#lesson,#reset-dialog) button.primary:hover:not(:disabled),
+ body:not(.monitor-race) #race-controls button.race-ready:hover:not(:disabled),#display-build:hover:not(:disabled) {
+  color:white;background:var(--light-accent-hover);border-color:#004fa8;
+ }
+ body #lesson button.primary img,#display-build img {filter:brightness(0) invert(1);}
+ body .view-tools button[aria-pressed=true],body #pc-collection .collection-tile[aria-pressed=true],
+ body #lesson #inventory button.selected,body:not(.monitor-race) #race-controls button[aria-pressed=true] {
+  color:#084b99;background:var(--light-soft-blue);border-color:#7baeeb;
+  box-shadow:inset 0 0 0 1px #8bb7ed80;
+ }
+ body #lesson #quiz button.correct {color:#205634;background:#eaf6ec;border-color:#85b991;}
+ body .view-tools label {background:var(--light-control);color:var(--light-ink);border-color:#cbccd2;border-radius:10px;box-shadow:var(--light-shadow);}
+ body .target span {background:#fafafc;color:var(--light-ink);border-color:#c8c9cf;border-radius:7px;}
+ /* Only completed circular markers use the same green as the venue's
+    iPhone-style actions; numbered targets keep their existing look. */
+ #targets .target.done {
+  background:#76d577;border-color:#a5e4a3;color:#13341a;
+  font-weight:750;box-shadow:0 0 0 3px #13341a60,inset 0 1px 1px #dcffdb5c;
+ }
+ #workspace #loading {background:var(--light-window);color:var(--light-ink);}
+ #workspace #loading button {background:var(--light-accent);border-color:#005cc3;color:#fff;}
+ body :is(button,a,input,summary):focus-visible {outline:3px solid #0071e3;outline-offset:2px;}
+ body :is(#build-sheet,#reset-dialog,#pc-collection),
+ body:not(.monitor-race) #race-controls :is(.race-loading,.race-result,.race-distance,.race-speed,.race-position),
+ #part-name:not(:empty) {
+  background:var(--light-card);color:var(--light-ink);border:1px solid #d6d7de;
+  box-shadow:var(--light-float);text-shadow:none;
+ }
+ body :is(#build-sheet,#pc-collection,#reset-dialog)::backdrop {background:#1d20275c;backdrop-filter:blur(5px);}
+ body :is(#build-sheet,#pc-collection,#reset-dialog) :is(a,small) {color:#005cb7;}
+ body :is(#build-sheet,#pc-collection,#reset-dialog) {scrollbar-color:#bababf transparent;}
+ #build-sheet .spec-row {border-color:var(--light-rule);}
+ #pc-collection .collection-tile {border-radius:13px;}
+ #pc-collection .collection-tile :is(small,span) {color:var(--light-muted);}
+ body:not(.monitor-race) #race-controls :is(.race-loading,.race-result,.race-distance,.race-speed,.race-position) :is(small,span) {color:var(--light-muted);}
+ body:not(.monitor-race) #race-controls .race-distance progress {accent-color:var(--light-accent);}
+ body.liquid-lens-ready :is(#build-sheet,#reset-dialog,#pc-collection),
+ body.liquid-lens-ready:not(.monitor-race) #race-controls :is(.race-loading,.race-result,.race-distance,.race-speed,.race-position),
+ body.liquid-lens-ready #part-name:not(:empty) {
+  background:var(--light-screen-glass);color:var(--light-ink);
+  backdrop-filter:blur(16px) saturate(128%);text-shadow:none;
+ }
+ @media (prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  body.liquid-lens-ready :is(#build-sheet,#reset-dialog,#pc-collection),
+  body.liquid-lens-ready:not(.monitor-race) #race-controls :is(.race-loading,.race-result,.race-distance,.race-speed,.race-position),
+  body.liquid-lens-ready #part-name:not(:empty) {background:#fff;color:var(--light-ink);backdrop-filter:none;}
+  body :is(#build-sheet,#pc-collection,#reset-dialog)::backdrop {backdrop-filter:none;}
+ }
+}
+
+@media (max-width:760px) {
+ body>header {padding:9px 12px;}
+ body>nav {padding:6px 8px;gap:3px;}
+ body>nav [data-phase] {padding:4px 5px;gap:3px;font-size:11px;}
+ #lesson {padding:12px 15px;}
+ #build-list .list-heading {padding:9px 8px;}
+ #hardware-list {padding:4px;}
+ #hardware-list li {grid-template-columns:28px minmax(0,1fr);gap:5px;padding:5px 3px;min-height:42px;}
+ #hardware-list img {width:28px;height:28px;}
+ #hardware-list strong {font-size:10px;}
+ #hardware-list small {font-size:9px;margin-top:2px;}
+ #hardware-list .hardware-mark {display:none;}
+ #collection-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+}

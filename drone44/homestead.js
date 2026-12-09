@@ -1,6 +1,8 @@
 /* Batched farm-home details share the venue renderer and its existing materials. */
 window.Homestead89=(()=>{
- const garage={x:-30.5,z:49.2,width:5.8,depth:4.4},garden={x:-19,z:55.3,width:8,depth:4.4};
+ const garageBounds=Garage93.snapshot().bounds,
+   garage={x:(garageBounds.left+garageBounds.right)/2,z:(garageBounds.front+garageBounds.back)/2,width:garageBounds.right-garageBounds.left,depth:garageBounds.back-garageBounds.front},
+   garden={x:-19,z:55.3,width:8,depth:4.4};
  const driveway=[[-4,29],[-9,29],[-12,31],[-13,36],[-16,40],[-22,43]];
  let batches=[],triangles=0;
  function build(registerObstacle){
@@ -41,8 +43,14 @@ window.Homestead89=(()=>{
   asphalt.plane([-25,.175,43.8],[25,5.6]);
   ribbon(asphalt,driveway,3.7,.175);
   ribbon(gravel,[[-61.5,39],[-49,39],[-38,39.2],[-33,41.5],[-28,43]],3.5,.17);
-  concrete.plane([-30.5,.14,46.8],[6.1,.8]);
-  asphalt.plane([-30.5,.14,45.5],[6.1,2.3]);
+  const apron=garage.width+.20;
+  asphalt.plane([garage.x,.14,45.41],[apron,2.5]);
+  concrete.plane([garage.x,.14,46.54],[apron,1.33]);
+  // Fine expansion joints in the unramped concrete apron.
+  for(const b of Garage93.snapshot().bays)
+   for(const dx of [-1,1])if(b.stalls>1||dx===1)
+    FarmSurface91.plane([b.x+dx*b.width/4,.14,46.53],[.012,1.26],[.435,.435,.406,1],{surfaceType:1});
+  FarmSurface91.plane([garage.x,.14,46.45],[apron-.03,.015],[.435,.435,.406,1],{surfaceType:1});
   ribbon(concrete,[[-17,46.95],[-17,45.4],[-18.8,44.9]],1.15,.20);
   // Roadside entrance uses the existing gap in the fence.
   asphalt.plane([-3.65,.17,15],[4.7,128]);
@@ -94,5 +102,5 @@ window.Homestead89=(()=>{
   batches=all.filter(([m])=>m.i.length).map(([m,p])=>m.build(p));triangles=all.reduce((n,[m])=>n+m.i.length/3,0);
  }
  function draw(planes){if(!batches.length||!sphereVisible([-28,2,45],42,planes))return;gl.disable(gl.CULL_FACE);for(const b of batches)drawBatch(b);Garage93.draw(planes);}
- return {build,draw,snapshot:()=>({garage,garden,driveway,road:{x:-3.65,width:4.7},batches:batches.length,triangles,twoTracks:false,surfaceHeight:.14,detailScale:PLAYER_SCALE,garageSize:[garage.width,2.55,garage.depth],tableHeight:.14+(.815-.14)*PLAYER_SCALE})};
+ return {build,draw,snapshot:()=>({garage,garden,driveway,road:{x:-3.65,width:4.7},batches:batches.length,triangles,twoTracks:false,surfaceHeight:.14,detailScale:PLAYER_SCALE,garageSize:[garage.width,garageBounds.ridge,garage.depth],tableHeight:.14+(.815-.14)*PLAYER_SCALE})};
 })();

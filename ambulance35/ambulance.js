@@ -4,14 +4,18 @@ const Ambulance35=(()=>{
   const SCALE=.4,LIMIT=60,HOSPITAL='City_Riverbank_100_Building-Medium-01';
   const parked={x:15,z:45.55,yaw:Math.PI/2};
   const route=[[19,42.9],[69.9,42.9],[69.9,36],[69.9,-33],[69.9,-50],[69.9,-66],[66,-69.6],[-24,-69.6]];
-  const labels=['Join the eastbound lane','Turn left','Around the venue','East road bridge','Cross the road bridge','Turn left at far bank','Hospital road','Hospital'];
+  const hospitalFinish=route.at(-1),portalHeight=7.2,portalBubbleCount=14;
+  const FINISH_BRAKE={stopped:.055,coast:.16,min:.28,max:.90,range:2.65};
+  const labels=['Join the eastbound lane','Turn left','Around the venue','East road bridge','Cross the road bridge','Turn left at far bank','Hospital road','Drive into the blue portal'];
   const s={status:'loading',mounted:false,...parked,speed:0,distance:0,
     next:0,elapsed:0,started:0,phase:'ready',steer:0,points:0,error:null,
     health:100,warning:'',impacts:0,hitTime:0,lastHit:null};
   const controls=new Set(),parts=[],nodes=[],worlds=[],parents=new Map(),order=[],textures=[];
   const dynamics=Driving154.create({heavy:true});
-  let scenery=[],saved,uiPanel,hiddenForklift=false,layoutKey='',physics,debrisMesh,turnArrow;
-  const turnMarkers=[1,5,6].map(i=>{const a=route[i-1],p=route[i],b=route[i+1],dx=p[0]-a[0],dz=p[1]-a[1],yaw=Math.atan2(-dx,-dz);return {index:i,x:p[0],z:p[1],yaw,side:Math.sign((b[0]-p[0])*Math.cos(yaw)-(b[1]-p[1])*Math.sin(yaw))||1};});
+  let scenery=[],saved,uiPanel,hiddenForklift=false,layoutKey='',physics,debrisMesh,racingArrow,finishPortal,parking;
+  const turnMarkers=[1,5].map(i=>{const a=route[i-1],p=route[i],b=route[i+1],dx=p[0]-a[0],dz=p[1]-a[1],yaw=Math.atan2(-dx,-dz);return {index:i,x:p[0],z:p[1],yaw,side:Math.sign((b[0]-p[0])*Math.cos(yaw)-(b[1]-p[1])*Math.sin(yaw))||1};});
+  const racingTurns=[],reducedRaceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const raceTints=Array.from({length:33},(_,i)=>[.72+.28*i/32,.73+.27*i/32,.88+.12*i/32,.58+.38*i/32]);
   const debris=[];
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -176,6 +180,7 @@ const Ambulance35=(()=>{
     player.vy=0;controls.clear();keys.clear();updateCamera(0,true);updateUI();
   }
   function returnToBay(){
+    parking=null;
     Object.assign(s,{...parked,speed:0,vx:0,vz:0,distance:0,next:0,elapsed:0,started:0,phase:'ready',steer:0,points:0,health:100,warning:'',impacts:0,hitTime:0,lastHit:null});
     physics?.reset(s.x,s.z,s.yaw);debris.length=0;
     dynamics.reset(s.yaw);s.roll=s.pitch=0;
@@ -186,10 +191,45 @@ const Ambulance35=(()=>{
     visit();updateUI();
   }
   function finish(success,reason='timeout'){
+    parking=null;
     s.phase=success?'complete':reason;s.points=success?150:0;s.speed=s.vx=s.vz=0;s.warning='';physics?.stop();controls.clear();keys.clear();
     $('ambulanceResultTitle35').textContent=success?'Challenge complete!':reason==='pedestrian'?'Challenge failed':reason==='breakdown'?'Vehicle broken down':reason==='water'?'Vehicle disabled':'Time is up';
     $('ambulanceResultText35').textContent=success?'Hospital reached in '+s.elapsed.toFixed(1)+' seconds. +150 points':reason==='pedestrian'?'You hit a pedestrian. Challenge failed.':reason==='breakdown'?'Challenge failed. The ambulance took too much damage.':reason==='water'?'Challenge failed. The ambulance entered the river.':'The hospital needed you in under 60 seconds.';
     $('ambulanceResult35').hidden=false;updateUI();
+  }
+  function beginFinishParking(){
+    // Reaching the hospital latches the race time now, not after we park.
+    const {vx,vz}=physics.pose();s.vx=vx;s.vz=vz;
+    if(Math.hypot(vx,vz)<=FINISH_BRAKE.stopped){finish(true);return;}
+    s.phase='parking';s.steer=0;s.warning='';
+    parking={age:0,travel:0};controls.clear();keys.clear();
+  }
+  function advanceFinishParking(dt){
+    const frame=clamp(dt,0,.1);
+    if(!parking||!frame)return;
+    const count=Math.ceil(frame*120),step=frame/count;
+    for(let i=0;i<count;i++){
+      parking.age+=step;
+      const speed=Math.hypot(s.vx??0,s.vz??0);
+      if(speed<=FINISH_BRAKE.stopped){
+        physics.stop();s.speed=s.vx=s.vz=0;
+        parking.age+=(count-1-i)*step;
+        if(parking.age>=FINISH_BRAKE.min)finish(true);
+        return;
+      }
+      if(parking.age>=FINISH_BRAKE.max||parking.travel+speed*step>=FINISH_BRAKE.range){finish(true);return;}
+      const before={x:s.x,z:s.z,yaw:s.yaw,distance:s.distance};
+      // Lift off the accelerator first, then let the same collision-aware
+      // Space brake do the work. A reversing ambulance brakes right away.
+      const brake=parking.age>=FINISH_BRAKE.coast||s.speed<0||parking.travel>=1.05;
+      Object.assign(s,physics.step(step,{throttle:0,steer:0,brake},height(s.x,s.z)));
+      parking.travel+=Math.hypot(s.x-before.x,s.z-before.z);
+      if(pedestrianContact()||inWater()||parking.travel>=FINISH_BRAKE.range){
+        // If a person crosses the short rollout, stop on the last safe
+        // contact-free pose. The hospital was already reached legitimately.
+        physics.reset(before.x,before.z,before.yaw);Object.assign(s,before);finish(true);return;
+      }
+    }
   }
   function update(dt,now=performance.now()){
     if(s.status!=='ready')return;
@@ -214,15 +254,17 @@ const Ambulance35=(()=>{
           if(inWater()){s.health=0;finish(false,'water');break;}
           recoverRoute();
           if(s.next<route.length&&distance([s.x,s.z],route[s.next])<(s.next===route.length-1?1.2:2.3)){
-            s.next++;if(s.next===route.length){finish(true);break;}
+            s.next++;if(s.next===route.length){beginFinishParking();break;}
           }
         }
+      }else if(s.phase==='parking'){
+        if(!state.paused&&!editing()&&!HubGuide.snapshot().dialogOpen)advanceFinishParking(dt);
       }else{s.speed=0;physics.stop();controls.clear();keys.clear();}
       s.warning=routeWarning();
       dynamics.step(state.paused?0:dt,s.yaw,s.speed);s.roll=dynamics.state.roll;s.pitch=dynamics.state.pitch;
       seat();
     }
-    if((!s.mounted||s.phase!=='running')&&!window.Rivian147?.snapshot().visible)physics?.coast(Math.min(dt,.033),height(s.x,s.z));
+    if((!s.mounted||!['running','parking'].includes(s.phase))&&!window.Rivian147?.snapshot().visible)physics?.coast(Math.min(dt,.033),height(s.x,s.z));
     updateUI();
   }
   async function load(){
@@ -276,28 +318,167 @@ const Ambulance35=(()=>{
     batchAdd(map,'helipad paint',new Float32Array(padPaint.v),new Uint32Array(padPaint.i),{color:gold,rough:1});
     box([hx-2.5,h+.8,hz-2.7],[1.6,1.6,1.6],gray);
     box([hx-2.5,h+.65,hz-1.88],[.7,1.3,.05],red);
-    const chevrons=new NetworkScene40.Mesh([.025,.60,1,1]);
-    for(const x of[-.85,0,.85])chevrons.line([x-.24,.55,0],[x+.24,0,0],.13).line([x+.24,0,0],[x-.24,-.55,0],.13);
-    turnArrow=chevrons.build({unlit:true,emission:[.015,.22,.48]});
-    const [fx,fz]=route.at(-1),fy=floorPaintHeight68(fx,fz,height(fx,fz));
-    const finish=new NetworkScene40.Mesh(red).plane([fx,fy,fz],[2.7,.75]).plane([fx,fy+.0003,fz],[.75,2.7]);
-    batchAdd(map,'finish',new Float32Array(finish.v),new Uint32Array(finish.i),{color:red,rough:1});
+    buildRacingArrows();
+    buildFinishPortal();
     scenery=finishBatches(map);
     const sign=document.createElement('canvas');sign.width=1024;sign.height=256;
     const ctx=sign.getContext('2d');ctx.fillStyle='#aa1826';ctx.fillRect(0,0,1024,256);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 116px Arial';ctx.fillText('HOSPITAL',512,138);
     const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sign);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.activeTexture(gl.TEXTURE0);
     scenery.push(uploadBatch(new Float32Array([hx-2.2,3.6,hz+d/2+.13,0,0,1,hx+2.2,3.6,hz+d/2+.13,0,0,1,hx+2.2,4.7,hz+d/2+.13,0,0,1,hx-2.2,4.7,hz+d/2+.13,0,0,1]),new Uint32Array([0,1,2,0,2,3]),{color:[1,1,1,1],baseTexture:texture,uv:new Float32Array([0,1,1,1,1,0,0,0]),rough:1}));
   }
+  function floatingRacingTurn(marker){
+    const {index,x,z,yaw,side}=marker,y=height(x,z)+2.25;
+    const c=Math.cos(yaw),s=Math.sin(yaw),direction=[c*side,0,-s*side];
+    const position=[x,y,z],count=4,spacing=.64;
+    const marks=Array.from({length:count},(_,n)=>{
+      const distance=(n-(count-1)/2)*spacing,t=n/(count-1)*.8+.1;
+      const p=[x+direction[0]*distance,y,z+direction[2]*distance];
+      // The original upright sign faced the oncoming road. The painted tip
+      // lies along local +Z, so map +Z to the signed left/right turn vector.
+      const matrix=[0,side*.82,0,0,s,0,c,0,direction[0],0,direction[2],0,...p,1];
+      return {position:p,matrix,t};
+    });
+    return {index,position,marks,direction};
+  }
+  function racingTexture(sizeX,sizeY,paint){
+    const art=document.createElement('canvas');art.width=sizeX;art.height=sizeY;paint(art.getContext('2d'),sizeX,sizeY);
+    const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);return tex;
+  }
+  function buildRacingArrows(){
+    const arrow=racingTexture(256,256,ctx=>{
+      // The upward tip of this artwork maps to +Z (forward) on the model.
+      ctx.beginPath();
+      ctx.moveTo(45,181);ctx.lineTo(116,74);ctx.quadraticCurveTo(128,56,140,74);ctx.lineTo(211,181);
+      ctx.quadraticCurveTo(214,187,211,194);ctx.lineTo(198,209);ctx.quadraticCurveTo(195,212,190,207);
+      ctx.lineTo(128,132);ctx.lineTo(66,207);ctx.quadraticCurveTo(61,212,58,209);ctx.lineTo(45,194);
+      ctx.quadraticCurveTo(42,187,45,181);ctx.closePath();
+      ctx.lineJoin='round';ctx.shadowColor='#16bfff';ctx.shadowBlur=16;ctx.lineWidth=10;
+      ctx.strokeStyle='#06283e';ctx.stroke();ctx.shadowBlur=0;
+      const gloss=ctx.createLinearGradient(0,65,0,211);
+      gloss.addColorStop(0,'#e4ffff');gloss.addColorStop(.37,'#79efff');gloss.addColorStop(1,'#1185ec');
+      ctx.fillStyle=gloss;ctx.fill();ctx.strokeStyle='#a5f5ff';ctx.lineWidth=3;ctx.stroke();
+    });
+    racingArrow=uploadBatch(new Float32Array([-.89,0,.52,0,1,0,.89,0,.52,0,1,0,.89,0,-.52,0,1,0,-.89,0,-.52,0,1,0]),
+      new Uint32Array([0,1,2,0,2,3]),{baseTexture:arrow,uv:new Float32Array([0,0,1,0,1,1,0,1]),unlit:true,alphaCutoff:.014});
+    for(const marker of turnMarkers)racingTurns.push(floatingRacingTurn(marker));
+  }
+  function racingTint(t,seconds,reduced){
+    if(reduced)return raceTints[20];
+    // The same continuous wave travels toward the turn; no arrow goes dark.
+    const crest=.5+.5*Math.cos(Math.PI*2*(seconds/1.75-t));
+    return raceTints[Math.round(Math.pow(crest,2)*32)];
+  }
+  function visibleRaceTurns(){
+    return racingTurns.filter(turn=>turn.index+1>=s.next&&Math.hypot(s.x-turn.position[0],s.z-turn.position[2])<56).slice(0,2);
+  }
+  function drawRacingArrows(planes){
+    if(!s.mounted||s.phase!=='running'||!racingArrow)return;
+    const turns=visibleRaceTurns().filter(turn=>sphereVisible(turn.position,2.5,planes));
+    if(!turns.length)return;
+    gl.enable(gl.BLEND);gl.depthMask(false);
+    for(const turn of turns){
+      for(const arrow of turn.marks){
+        racingArrow.color=racingTint(arrow.t,s.elapsed,!!reducedRaceMotion?.matches);
+        drawBatch(racingArrow,arrow.matrix);
+      }
+    }
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  }
+  function portalEase(lo,hi,x){const t=clamp((x-lo)/(hi-lo),0,1);return t*t*(3-2*t);}
+  function portalRings(radius,center,width){return Math.exp(-((radius-center)**2)/(width*width));}
+  function portalTexture(size,sample){
+    return racingTexture(size,size,ctx=>{
+      const image=ctx.createImageData(size,size);
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const pixel=sample((x+.5)/size,(y+.5)/size),i=(y*size+x)*4;
+        for(let c=0;c<4;c++)image.data[i+c]=Math.round(255*clamp(pixel[c],0,1));
+      }
+      ctx.putImageData(image,0,0);
+    });
+  }
+  function buildFinishPortal(){
+    // Mirror the harvest bay's concentric rings, pillars, and rising bubbles
+    // using lightweight world geometry. This model never creates a collider.
+    const [x,z]=hospitalFinish,y=floorPaintHeight68(x,z,height(x,z))+.028;
+    const halo=portalTexture(128,(u,v)=>{
+      const r=Math.hypot(u-.5,v-.5)*2;
+      const white=Math.max(portalRings(r,.50,.024),portalRings(r,.69,.022)*.9);
+      const rim=Math.max(portalRings(r,.50,.084),portalRings(r,.69,.060)*.92,portalRings(r,.84,.030)*.46);
+      return [.025+.88*white,.49+.49*white,1,Math.min(.98,.20*(1-portalEase(0,.72,r))+.69*rim+.58*white)*(1-portalEase(.87,1,r))];
+    });
+    const beam=portalTexture(96,(u,v)=>{
+      const edge=1-portalEase(.13,.50,Math.abs(u-.5)),vertical=(1-portalEase(.12,1,v))**1.5;
+      const white=(1-portalEase(0,.18,v))*(1-portalEase(0,.44,Math.abs(u-.5)));
+      return [.026+.27*white,.34+.63*white,1,.52*edge*vertical];
+    });
+    const bubble=portalTexture(64,(u,v)=>{
+      const xx=2*u-1,yy=2*v-1,r=Math.hypot(xx,yy);
+      const shine=portalRings(Math.hypot(xx+.28,yy-.36),0,.19),rim=portalRings(r,.61,.098);
+      return [.038+.91*shine+.33*rim,.44+.55*shine+.40*rim,1,(1-portalEase(.75,.90,r))*Math.min(1,.12*portalRings(r,.66,.29)+.79*rim+.75*shine)];
+    });
+    const quad=[0,1,2,0,2,3],uv=[0,0,1,0,1,1,0,1];
+    const batch=(verts,idx,coords,texture)=>uploadBatch(new Float32Array(verts),new Uint32Array(idx),
+      {color:[1,1,1,1],unlit:true,uv:new Float32Array(coords),baseTexture:texture,alphaCutoff:.012});
+    const r=1.75,base=batch([-r,0,-r,0,1,0,r,0,-r,0,1,0,r,0,r,0,1,0,-r,0,r,0,1,0],quad,uv,halo);
+    const bv=[],bi=[],bt=[];
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7+.16,x=Math.cos(a)*1.07,z=Math.sin(a)*1.07,h=(i===3?1:.63+.047*i)*portalHeight;
+      for(const angle of [a,a+Math.PI/2]){
+        const n=bv.length/6,w=.19+.05*(i%3),dx=Math.cos(angle)*w,dz=Math.sin(angle)*w;
+        bv.push(x-dx,0,z-dz,0,1,0,x+dx,0,z+dz,0,1,0,x+dx,h,z+dz,0,1,0,x-dx,h,z-dz,0,1,0);
+        bi.push(...quad.map(j=>j+n));bt.push(...uv);
+      }
+    }
+    const vertices=new Float32Array(portalBubbleCount*4*6),bubbleUV=[],bubbleIndices=[];
+    for(let i=0;i<portalBubbleCount;i++){bubbleIndices.push(...quad.map(j=>j+i*4));bubbleUV.push(...uv.slice(4),...uv.slice(0,4));}
+    const bubbles=batch(vertices,bubbleIndices,bubbleUV,bubble);
+    gl.bindBuffer(gl.ARRAY_BUFFER,bubbles.vbo);gl.bufferData(gl.ARRAY_BUFFER,vertices.byteLength,gl.DYNAMIC_DRAW);
+    // Dynamic billboard vertices stay inside the portal's conservative draw bounds.
+    const beams=batch(bv,bi,bt,beam);bubbles.localBounds106=beams.localBounds106;
+    finishPortal={base,beams,bubbles,vertices,position:[x,y,z]};
+  }
+  function finishPortalVisible(){
+    return !!finishPortal&&s.mounted&&(s.phase==='running'&&s.next===route.length-1||s.phase==='parking');
+  }
+  function bubblePose(i,seconds,reduced,h){
+    const t=((i+.3)/portalBubbleCount+(reduced?0:seconds*(.115+(i%4)*.012)))%1;
+    const a=i*2.399963+(reduced?0:seconds*.13),d=.17+.89*((i*5%portalBubbleCount)/portalBubbleCount);
+    const r=(.041+.026*(i%5))*(reduced?1:portalEase(0,.10,t)*(1-portalEase(.79,1,t)));
+    return [Math.cos(a)*d,.18+t*h*.92,Math.sin(a)*d,r];
+  }
+  function drawFinishPortal(planes){
+    if(!finishPortalVisible())return;
+    const p=finishPortal,[x,y,z]=p.position,d=Math.hypot(s.x-x,s.z-z);
+    if(d>70||!sphereVisible([x,y+portalHeight*.5,z],portalHeight*.62,planes))return;
+    const distanceFade=portalEase(1.5,8.5,d),scale=.47+.53*distanceFade;
+    const facing=Math.hypot(x-camera[0],z-camera[2])||1;
+    const rx=(z-camera[2])/facing,rz=(camera[0]-x)/facing;
+    for(let i=0;i<portalBubbleCount;i++){
+      const [xx,yy,zz,r]=bubblePose(i,s.elapsed+(parking?.age||0),!!reducedRaceMotion?.matches,portalHeight*scale),dx=rx*r,dz=rz*r;
+      p.vertices.set([xx-dx,yy-r,zz-dz,0,1,0,xx+dx,yy-r,zz+dz,0,1,0,xx+dx,yy+r,zz+dz,0,1,0,xx-dx,yy+r,zz-dz,0,1,0],i*24);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,p.bubbles.vbo);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.vertices);
+    gl.enable(gl.BLEND);gl.depthMask(false);
+    const model=transform(p.position);
+    const fade=parking?1-portalEase(.04,.39,parking.age):1;
+    p.base.color[3]=fade;
+    drawBatch(p.base,model);
+    p.beams.color[3]=(.35+.51*distanceFade)*fade;
+    p.bubbles.color[3]=(.50+.38*distanceFade)*fade;
+    drawBatch(p.beams,transform(p.position,[1,scale,1]));
+    drawBatch(p.bubbles,model);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  }
   function draw(planes,lightingOnly=false){
     if(s.status!=='ready')return;
     if(!lightingOnly)drawDisplay(planes);
     gl.disable(gl.CULL_FACE);
     if(!lightingOnly)for(const b of scenery)drawBatch(b);
-    if(!lightingOnly&&s.mounted&&s.phase==='running')for(const marker of turnMarkers){
-      if(marker.index<s.next||distance([s.x,s.z],[marker.x,marker.z])>60)continue;
-      const y=height(marker.x,marker.z)+2.25;
-      if(sphereVisible([marker.x,y,marker.z],2,planes))drawBatch(turnArrow,transform([marker.x,y,marker.z],[marker.side,1,1],0,marker.yaw));
-    }
     const y=height(s.x,s.z),axles=RoadPose117.axles(nodes.filter(n=>n.name?.startsWith('Wheel_')).map(n=>({offset:n.translation.map(v=>v*SCALE),radius:(n.extras?.radius||.355)*SCALE}))),fit=RoadPose117.rigid([s.x,y,s.z],s.yaw,axles,height);
     const jolt=Math.sin(s.hitTime*50)*s.hitTime*.08;
     const root=transform([s.x,fit.p[1]+.006+Math.abs(jolt),s.z],[SCALE,SCALE,SCALE],-fit.pitch+jolt,s.yaw);
@@ -317,6 +498,7 @@ const Ambulance35=(()=>{
       drawBatch(p.batch,mm(wheel?root:body,worlds[p.node]),false,lamp?(red?[flash?1:.3,.01,.02,1]:[flash?1:.4,flash?1:.4,flash?1:.4,1]):null);
     }
     for(const p of debris)drawBatch(debrisMesh,transform([p.x,p.y,p.z],[p.size,p.size*.35,p.size*.7],p.spin,p.spin*.7),false,p.color);
+    if(!lightingOnly){drawRacingArrows(planes);drawFinishPortal(planes);}
   }
   function updateUI(){
     if(!uiPanel)return;
@@ -324,7 +506,7 @@ const Ambulance35=(()=>{
     document.body.classList.toggle('ambulance-driving',driving);AmbulanceMap120.draw(s,route);
     $('ambulancePrompt35').hidden=driving||!near()||s.phase!=='ready'||!!window.Forklift34?.mounted;
     $('ambulanceTimer35').textContent=s.status==='error'?'Unavailable':(LIMIT-s.elapsed).toFixed(1)+' s';
-    $('ambulanceStatus35').textContent=s.error||({ready:'Hospital run · Under 60 seconds',running:labels[s.next]||'Hospital',complete:'Challenge complete · 150 points',timeout:'Time is up',abandoned:'Attempt ended',breakdown:'Challenge failed · Vehicle broken down',water:'Challenge failed · Vehicle disabled',pedestrian:'Challenge failed · Pedestrian collision'}[s.phase]);
+    $('ambulanceStatus35').textContent=s.error||({ready:'Hospital run · Under 60 seconds',running:labels[s.next]||'Hospital',parking:'Arrived · Braking for patient drop-off',complete:'Challenge complete · 150 points',timeout:'Time is up',abandoned:'Attempt ended',breakdown:'Challenge failed · Vehicle broken down',water:'Challenge failed · Vehicle disabled',pedestrian:'Challenge failed · Pedestrian collision'}[s.phase]);
     $('ambulanceHealth35').value=s.health;$('ambulanceHealthValue35').textContent=s.health+'%';
     $('ambulanceCondition35').classList.toggle('damaged',s.health<=30);
     $('ambulanceWarning35').textContent=s.warning;$('ambulanceWarning35').style.visibility=s.warning?'visible':'hidden';
@@ -393,7 +575,7 @@ const Ambulance35=(()=>{
     for(const p of parts){const unlit=p.batch.unlit,emission=p.batch.emission;p.batch.unlit=false;p.batch.emission=[0,0,0];drawBatch(p.batch,mm(root,bind[p.node]));p.batch.unlit=unlit;p.batch.emission=emission;}
   }
   async function init(){ui();AmbulanceMap120.init();try{await load();buildScenery();buildPhysics();s.status='ready';}catch(e){s.status='error';s.error=e.message;console.error(e);}updateUI();}
-  return {init,update,draw,drawLighting:planes=>draw(planes,true),visit,enter,exit,reset,vehicleCamera,refreshWorld:buildPhysics,get mounted(){return s.mounted;},snapshot:()=>({...s,followYaw:dynamics.state.followYaw,route:route.map(p=>[...p]),parked:{...parked},turnMarkers:turnMarkers.map(p=>({...p})),navigation:'floating-blue-turn-chevrons'}),test:{state:s,controls,height,onCourse,blocked,nodes,worlds,lampLit,debris,pedestrianContact,dynamics,chase:CHASE,get physics(){return physics;},place(x,z,yaw){Object.assign(s,{x,z,yaw,speed:0,roll:0,pitch:0});physics.reset(s.x,s.z,yaw);dynamics.reset(yaw);if(s.mounted)seat();}}};
+  return {init,update,draw,drawLighting:planes=>draw(planes,true),visit,enter,exit,reset,vehicleCamera,refreshWorld:buildPhysics,get mounted(){return s.mounted;},snapshot:()=>({...s,followYaw:dynamics.state.followYaw,route:route.map(p=>[...p]),parked:{...parked},turnMarkers:turnMarkers.map(p=>({...p})),navigation:'animated-racing-chevrons'}),test:{state:s,controls,height,onCourse,blocked,nodes,worlds,lampLit,debris,pedestrianContact,dynamics,chase:CHASE,racingTint,floatingRacingTurn,visibleRaceTurns,finishPortalVisible,bubblePose,get finishPortal(){return finishPortal;},get reducedRaceMotion(){return !!reducedRaceMotion?.matches;},get physics(){return physics;},place(x,z,yaw){Object.assign(s,{x,z,yaw,speed:0,roll:0,pitch:0});physics.reset(s.x,s.z,yaw);dynamics.reset(yaw);if(s.mounted)seat();}}};
 })();
 window.Ambulance35=Ambulance35;
 {

@@ -4,7 +4,7 @@ const Farming36=(()=>{
  const SCALE=HarvestCore36.vehicleScale,R=SCALE/.6,Y=.14,FIELD=HarvestCore36.field,START_X=HarvestCore36.rows.at(-1);
  const controls=new Set(),models={},removed=new Set(),effects=[];
  const silos=[{x:-63,z:-21},{x:-56,z:-21}];
- let auger=0,unloading=false;
+ let auger=0,unloading=false,unloadTarget=null,unloadMarker=null;
  let wheat;
  async function loadWheat(){
   const base='./farming36/wheat/',response=await fetch(base+'source/model.dae');
@@ -31,15 +31,39 @@ const Farming36=(()=>{
   const root=transform([car.x,Y,car.z],[SCALE,SCALE,SCALE],0,car.yaw+Math.PI);
   return tp(mm(root,mm(transform([1.15,3.83,-.2]),transform([0,0,0],[1,1,1],0,angle))),.66,-.33,4.46);
  }
- function receivingSilo(){const p=pipeTip();return silos.find(silo=>{const h=hopper(silo);return Math.hypot(p[0]-h.x,p[2]-h.z)<.85;});}
+ function receivingSilo(angle=auger*Math.PI/2){const p=pipeTip(vehicles.combine,angle);return silos.find(silo=>{const h=hopper(silo);return Math.hypot(p[0]-h.x,p[2]-h.z)<.85;});}
+ // Approach westbound along the field side of the silos; the deployed auger is on the right.
+ // Derive the marker center from the real auger tip so no reverse turn or position snap is needed.
+ function unloadingBay(silo){
+  const yaw=-Math.PI/2,h=hopper(silo),offset=pipeTip({x:0,z:0,yaw},Math.PI/2);
+  return {x:h.x-offset[0],z:h.z-offset[2],yaw};
+ }
+ function distanceToBay(silo,car=vehicles.combine){const b=unloadingBay(silo);return Math.hypot(car.x-b.x,car.z-b.z);}
+ function syncUnloadTarget(p){
+  if(!p.grain||s.stage==='failed'||s.stage==='complete'){unloadTarget=null;return;}
+  if(!unloadTarget&&(p.grainFull||p.cut===p.total)){
+   unloadTarget=silos.reduce((near,silo)=>distanceToBay(silo)<distanceToBay(near)?silo:near);
+  }
+ }
+ function unloadCue(p){
+  if(s.status!=='ready'||!s.mounted||s.vehicle!=='combine'||s.stage==='failed'||s.stage==='complete'||!p.grain||
+   !window.FarmScene63?.active||state.overview||state.paused||HubGuide.snapshot().dialogOpen)return null;
+  const aligned=receivingSilo(Math.PI/2),target=aligned||unloadTarget;
+  if(!target&&!unloading)return null;
+  if(unloading)return {target,message:'Unloading grain…',ready:false};
+  if(aligned){
+   const stopped=Math.abs(v().speed)<=.15;
+   return {target,message:stopped?'Parked at the grain drop-off.':'You’re at the drop-off. Stop the combine.',ready:stopped};
+  }
+  return {target,message:distanceToBay(target)<2.4?'Line up the combine with the blue arrow.':'Drive to the blue marker by the grain silos.',ready:false};
+ }
  function toggleUnload(){
   if(s.stage==='failed')return;
   if(!s.mounted||s.vehicle!=='combine')return;
   if(unloading){unloading=false;return;}
   if(Math.abs(v().speed)>.15){toast('Stop the combine before unloading.');return;}
   if(!crop.snapshot().grain){toast('Grain tank is empty.');return;}
-  const tip=pipeTip(v(),Math.PI/2);
-  if(!silos.some(silo=>{const h=hopper(silo);return Math.hypot(tip[0]-h.x,tip[2]-h.z)<.85;})){toast('Park beside a silo hopper with the auger over it.');return;}
+  if(!receivingSilo(Math.PI/2)){toast('Park on the blue marker beside a grain silo.');return;}
   unloading=true;controls.clear();keys.clear();
  }
  const s={status:'loading',stage:'harvest',mounted:false,vehicle:'combine',points:0,error:null};
@@ -128,13 +152,97 @@ const Farming36=(()=>{
    tubeGeometry(map,[h.x-2.25,Y+.4,h.z],[x-2.25,Y+6.9,z],.12,.12,metal);
    tubeGeometry(map,[x-2.25,Y+6.9,z],[x,Y+6.65,z],.12,.12,metal);
    boxGeometry(map,[h.x-2.25,Y+.3,h.z],[.45,.4,.45],[.1,.23,.13,1]);
-   // Painted parking bay puts the deployed auger above the receiving hopper.
-   for(const dx of [1.2,3.3])planeGeometry(map,[h.x+dx,Y+.0006,h.z-.34],[.06,4.6],[.85,.72,.18,1]);
    shapes.push({name:'Grain silo',x,z,radius:2.1,minY:Y,maxY:Y+6.7});
    registerBox('Farm_grain_silo',[x-2,Y,z-2],[x+2,Y+6.7,z+2]);
    shapes.push({name:'Grain hopper',points:[[h.x-.4,h.z-.4],[h.x+.4,h.z-.4],[h.x+.4,h.z+.4],[h.x-.4,h.z+.4]],minY:Y,maxY:Y+.75});
    registerBox('Farm_grain_hopper',[h.x-.4,Y,h.z-.4],[h.x+.4,Y+.75,h.z+.4]);
   }
+ }
+ const unloadReducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+ const unloadBubbleCount=18,unloadBeaconHeight=8.1;
+ const beaconEase=(a,b,value)=>{const t=clamp((value-a)/(b-a),0,1);return t*t*(3-2*t);};
+ function beaconTexture(size,sample){
+  const pixels=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const i=(y*size+x)*4,p=sample((x+.5)/size,(y+.5)/size);
+   for(let c=0;c<4;c++)pixels[i+c]=Math.round(clamp(p[c],0,1)*255);
+  }
+  const texture=gl.createTexture(),flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+  gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  return texture;
+ }
+ function buildUnloadMarker(){
+  const upload=(vertices,indices,color,uv,baseTexture)=>uploadBatch(new Float32Array(vertices),new Uint32Array(indices),{color,unlit:true,rough:1,uv:uv&&new Float32Array(uv),baseTexture});
+  const radial=(r,center,width)=>Math.exp(-((r-center)**2)/(width*width));
+  const halo=beaconTexture(192,(u,v)=>{
+   const r=Math.hypot(u-.5,v-.5)*2,core=Math.max(radial(r,.49,.021),radial(r,.70,.016)*.86);
+   const rim=Math.max(radial(r,.49,.084),radial(r,.70,.059)*.88,radial(r,.83,.028)*.46);
+   const alpha=Math.min(.98,.17*(1-beaconEase(0,.73,r))+.67*rim+.62*core);
+   return [.025+.88*core,.47+.49*core,1,alpha*(1-beaconEase(.86,.99,r))];
+  });
+  const beamTexture=beaconTexture(96,(u,v)=>{
+   const edge=1-beaconEase(.12,.50,Math.abs(u-.5)),vertical=(1-beaconEase(.17,1,v))**1.35;
+   const white=(1-beaconEase(0,.14,v))*(1-beaconEase(0,.42,Math.abs(u-.5)));
+   return [.024+.25*white,.31+.63*white,1,.52*edge*vertical];
+  });
+  const bubbleTexture=beaconTexture(64,(u,v)=>{
+   const x=(u-.5)*2,y=(v-.5)*2,r=Math.hypot(x,y),inside=1-beaconEase(.73,.90,r),shine=radial(Math.hypot(x+.28,y-.34),0,.19);
+   const rim=radial(r,.60,.098),halo=radial(r,.66,.29);
+   return [.035+.91*shine+.36*rim,.44+.55*shine+.40*rim,1,inside*Math.min(1,.12*halo+.79*rim+.75*shine)];
+  });
+  const quadIndices=[0,1,2,0,2,3],quadUV=[0,0,1,0,1,1,0,1];
+  const base=upload([-1.6,0,-1.6,0,1,0,1.6,0,-1.6,0,1,0,1.6,0,1.6,0,1,0,-1.6,0,1.6,0,1,0],quadIndices,[1,1,1,1],quadUV,halo);
+  const beamVerts=[],beamUV=[],beamIndices=[];
+  for(let i=0;i<7;i++){
+   const theta=i*Math.PI*2/7+.16,x=Math.cos(theta)*.99,z=Math.sin(theta)*.99;
+   const width=.20+.08*(i%3),height=i===3?unloadBeaconHeight:unloadBeaconHeight*(.63+.055*i);
+   for(const angle of [theta,theta+Math.PI/2]){
+    const a=beamVerts.length/6,dx=Math.cos(angle)*width,dz=Math.sin(angle)*width;
+    beamVerts.push(x-dx,0,z-dz,0,1,0,x+dx,0,z+dz,0,1,0,x+dx,height,z+dz,0,1,0,x-dx,height,z-dz,0,1,0);
+    beamUV.push(...quadUV);beamIndices.push(...quadIndices.map(n=>n+a));
+   }
+  }
+  const bubblesBuffer=new Float32Array(unloadBubbleCount*4*6),bubbleUV=[],bubbleIndices=[];
+  for(let i=0;i<unloadBubbleCount;i++){bubbleUV.push(...quadUV);bubbleIndices.push(...quadIndices.map(n=>n+i*4));}
+  const bubbles=upload(bubblesBuffer,bubbleIndices,[1,1,1,1],bubbleUV,bubbleTexture);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bubbles.vbo);gl.bufferData(gl.ARRAY_BUFFER,bubblesBuffer.byteLength,gl.DYNAMIC_DRAW);
+  const arrow=[[-.47,.18],[-.18,.18],[-.18,-.42],[.18,-.42],[.18,.18],[.47,.18],[0,.69]];
+  return {base,beams:upload(beamVerts,beamIndices,[1,1,1,1],beamUV,beamTexture),bubbles,bubblesBuffer,
+   arrow:upload(arrow.flatMap(([x,z])=>[x,0,z,0,1,0]),[0,1,6,1,4,6,4,5,6,1,2,3,1,3,4],[.18,.90,1,1])};
+ }
+ function drawUnloadBubbles(b,height,alpha){
+  const d=Math.hypot(b.x-camera[0],b.z-camera[2])||1,rx=(b.z-camera[2])/d,rz=(camera[0]-b.x)/d;
+  const reduced=!!unloadReducedMotion?.matches,buffer=unloadMarker.bubblesBuffer;
+  for(let i=0;i<unloadBubbleCount;i++){
+   const t=((i+.3)/unloadBubbleCount+(reduced?0:clock*(.100+(i%4)*.012)))%1;
+   const angle=i*2.399963+(reduced?0:clock*.15),rad=.19+.85*((i*7%unloadBubbleCount)/unloadBubbleCount);
+   const x=Math.cos(angle)*rad,z=Math.sin(angle)*rad,y=.19+t*height*.92;
+   const radius=(.043+.022*(i%5))*(reduced?1:beaconEase(0,.10,t)*(1-beaconEase(.79,1,t)));
+   const px=rx*radius,pz=rz*radius,o=i*24;
+   buffer.set([x-px,y-radius,z-pz,0,1,0,x+px,y-radius,z+pz,0,1,0,x+px,y+radius,z+pz,0,1,0,x-px,y+radius,z-pz,0,1,0],o);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,unloadMarker.bubbles.vbo);gl.bufferSubData(gl.ARRAY_BUFFER,0,buffer);
+  unloadMarker.bubbles.color[3]=alpha;
+  drawBatch(unloadMarker.bubbles,transform([b.x,Y,b.z]));
+ }
+ function drawUnloadMarker(cue,planes){
+  if(!cue?.target||unloading||!unloadMarker)return;
+  const b=unloadingBay(cue.target);
+  if(!sphereVisible([b.x,Y+unloadBeaconHeight*.5,b.z],unloadBeaconHeight*.57,planes))return;
+  const distant=beaconEase(1.7,8,distanceToBay(cue.target)),scale=.46+.54*distant;
+  gl.enable(gl.BLEND);gl.depthMask(false);
+  drawBatch(unloadMarker.base,transform([b.x,Y+.033,b.z]));
+  unloadMarker.beams.color[3]=.45+.49*distant;
+  drawBatch(unloadMarker.beams,transform([b.x,Y+.037,b.z],[1,scale,1]));
+  drawUnloadBubbles(b,unloadBeaconHeight*scale,.55+.40*distant);
+  gl.depthMask(true);gl.disable(gl.BLEND);
+  drawBatch(unloadMarker.arrow,transform([b.x,Y+.039,b.z],[1,1,1],0,b.yaw));
  }
  function buildField(){
   const baseCount=colliders.length;
@@ -149,7 +257,7 @@ const Farming36=(()=>{
   registerCollider('Farm_field_surface','floor',ground,new Uint32Array([0,2,1,0,3,2]),false,{});
   buildSilos(map,shapes);
   baselineColliders.push(...colliders.slice(baseCount));
-  scenery=finishBatches(map);cube=createCube();
+  scenery=finishBatches(map);cube=createCube();unloadMarker=buildUnloadMarker();
   const hayMap=new Map();
   for(let i=0;i<35;i++){
    const x=Math.sin(i*2.4)*.31,z=Math.sin(i*4.7)*.35,y=.04+(1-Math.abs(x)/.34)*.1;
@@ -270,7 +378,7 @@ const Farming36=(()=>{
  function reset(){
   if(s.status!=='ready'||otherMounted())return;
   if(s.mounted){physics[s.vehicle].stop();v().speed=0;exit();}
-  crop=HarvestCore36.create();s.stage='harvest';s.points=0;s.vehicle='combine';clock=0;lastMap=-1;effects.length=0;auger=0;unloading=false;
+  crop=HarvestCore36.create();s.stage='harvest';s.points=0;s.vehicle='combine';clock=0;lastMap=-1;effects.length=0;auger=0;unloading=false;unloadTarget=null;
   Object.assign(vehicles.combine,{x:START_X,z:28,yaw:Math.PI,speed:0,distance:0});Object.assign(vehicles.tractor,{x:-30,z:28,yaw:Math.PI,speed:0,distance:0});
   trailer={x:-30,z:28+3.18*R,yaw:Math.PI};for(const name of ['combine','tractor']){const car=vehicles[name];physics[name].reset(car.x,car.z,car.yaw);}
   gl.deleteBuffer(cropBatch.vbo);gl.deleteBuffer(cropBatch.ibo);gl.deleteVertexArray(cropBatch.vao);buildCrop();$('farmResult36').hidden=true;updateUI();
@@ -323,7 +431,7 @@ const Farming36=(()=>{
     if(unloading&&s.vehicle==='combine'&&auger===1&&Math.abs(car.speed)<.15&&receivingSilo()){
      const amount=crop.unload(90*step),p=pipeTip();
      if(amount>0)effects.push({x:p[0],y:p[1],z:p[2],vx:(Math.random()-.5)*.08,vz:(Math.random()-.5)*.08,vy:-.6,life:.8,grain:true});
-     if(crop.snapshot().grain<=0){unloading=false;toast('Grain unloaded. Ready to harvest.');}
+     if(crop.snapshot().grain<=0){unloading=false;toast(s.stage==='bale'?'Grain delivered. Switch to the tractor-baler.':'Grain unloaded. Ready to harvest.');}
     }
     if(s.vehicle==='tractor')updateTrailer(step);
     if(Math.abs(car.speed)>.01&&pedestrianContact()){failPedestrian();break;}
@@ -335,7 +443,7 @@ const Farming36=(()=>{
     }
     crop.tick(step,trailer);
     const progress=crop.snapshot();
-    if(s.stage==='harvest'&&progress.cut===progress.total){s.stage='bale';physics.combine.stop();car.speed=0;controls.clear();keys.clear();toast('Harvest complete. Collect the remaining hay.');}
+    if(s.stage==='harvest'&&progress.cut===progress.total){s.stage='bale';physics.combine.stop();car.speed=0;controls.clear();keys.clear();toast(progress.grain>0?'Harvest complete. Deliver the remaining grain.':'Harvest complete. Collect the remaining hay.');}
     if(progress.complete&&s.stage!=='complete'){
      s.stage='complete';s.points=200;physics[s.vehicle].stop();car.speed=0;controls.clear();keys.clear();
      $('farmResult36').querySelector('strong').textContent='Challenge complete!';$('farmAgain36').textContent='Harvest again';
@@ -346,6 +454,7 @@ const Farming36=(()=>{
   if(active){
    for(let i=effects.length-1;i>=0;i--){const p=effects[i];p.life-=dt;p.vy-=3*dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;if(p.life<=0||p.y<Y)effects.splice(i,1);}
   }
+  syncUnloadTarget(crop.snapshot());
   flattenCrop();
   if(s.mounted)seat();
   document.body.classList.toggle('farming-driving',s.mounted);updateUI();
@@ -404,6 +513,7 @@ const Farming36=(()=>{
   }
   if(sphereVisible([vehicles.combine.x,Y+1.5,vehicles.combine.z],5,planes))drawModel('combine',vehicles.combine);
   const grain=crop.snapshot();
+  drawUnloadMarker(unloadCue(grain),planes);
   if(grain.grain>0){const car=vehicles.combine,root=transform([car.x,Y,car.z],[SCALE,SCALE,SCALE],0,car.yaw+Math.PI),height=.04+.45*grain.grain/grain.capacity;
    drawBatch(cube,mm(root,transform([0,4.13+height/2,.05],[2.1,height,2.0])),false,[.65,.45,.12,1]);
    drawBatch(avatarSphere,mm(root,transform([0,4.13+height,.05],[1.03,.12,.98])),false,[.7,.5,.16,1]);
@@ -421,6 +531,7 @@ const Farming36=(()=>{
   const c=$('farmMap36'),ctx=c.getContext('2d'),sx=x=>(x-FIELD.left)/(FIELD.right-FIELD.left)*c.width,sz=z=>(z-FIELD.north)/(FIELD.south-FIELD.north)*c.height;
   ctx.fillStyle='#263b2c';ctx.fillRect(0,0,c.width,c.height);ctx.strokeStyle='#b4c3b4';ctx.strokeRect(1,1,c.width-2,c.height-2);
   ctx.fillStyle='#c9d1d5';for(const silo of silos){ctx.beginPath();ctx.arc(sx(silo.x),sz(silo.z),9,0,Math.PI*2);ctx.fill();const h=hopper(silo);ctx.fillRect(sx(h.x)-3,sz(h.z)-3,6,6);}
+  if(unloadTarget&&s.mounted&&s.vehicle==='combine'){const b=unloadingBay(unloadTarget);ctx.strokeStyle='#49bfff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx(b.x),sz(b.z),5,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;}
   ctx.fillStyle='#c4b84e';for(const cell of crop.cells)if(!cell.cut)ctx.fillRect(sx(cell.x)-1.1,sz(cell.z)-1.1,2.3,2.3);
   ctx.fillStyle='#ffdf8b';for(const h of crop.hay)if(!h.collected)ctx.fillRect(sx(h.x)-1,sz(h.z)-1,2,3);
   ctx.strokeStyle='#a3e3b2';for(const b of crop.bales){ctx.beginPath();ctx.arc(sx(b.x),sz(b.z),2.3,0,Math.PI*2);ctx.stroke();}
@@ -430,7 +541,12 @@ const Farming36=(()=>{
   if(!panel)return;panel.hidden=!!otherMounted();
   const p=crop.snapshot(),harvest=Math.round(p.cut/p.total*100),baled=Math.round(p.collected/p.total*100);
   $('farmStatus36').textContent=s.error||(s.status==='loading'?'Preparing hay field':s.stage==='complete'?'Challenge complete - 200 points':s.mounted&&s.vehicle==='tractor'?(p.cycle>=0?'Releasing round bale':'Collect the cut hay'):s.stage==='harvest'?'Harvest the hay field':'Harvest complete - collect remaining hay');
-  if(s.mounted&&s.vehicle==='combine'&&s.stage!=='complete')$('farmStatus36').textContent=unloading?'Unloading grain':p.grainFull?'Grain tank full - unload at the silos':p.cut===p.total&&p.grain>0?'Deliver the remaining grain':$('farmStatus36').textContent;
+  const cue=unloadCue(p),guide=$('farmUnloadGuide36'),primary=$('farmUnloadPrimary36');
+  if(cue)$('farmStatus36').textContent=unloading?'Unloading grain':p.grainFull?'Grain tank full: unload at the blue marker':p.cut===p.total?'Deliver the remaining grain':$('farmStatus36').textContent;
+  guide.hidden=!cue;
+  if(cue&&$('farmUnloadHint36').textContent!==cue.message)$('farmUnloadHint36').textContent=cue.message;
+  if(!cue?.ready&&document.activeElement===primary)canvas.focus();
+  primary.hidden=!cue?.ready;
   $('farmGrain36').textContent='Grain tank '+Math.round(p.grain/p.capacity*100)+'% | Delivered '+Math.round(p.delivered/p.total*100)+'%';
   $('farmUnload36').hidden=!(s.mounted&&s.vehicle==='combine');$('farmUnload36').textContent=unloading?'Stop unloading (U)':'Unload grain (U)';
   $('farmHarvest36').value=p.cut;$('farmHarvest36').max=p.total;$('farmHarvestValue36').textContent=harvest+'%';
@@ -458,6 +574,10 @@ const Farming36=(()=>{
    #farmMap36{display:block;width:106px;height:144px;border-radius:3px}#farmReadout36{display:grid;grid-template-columns:1fr 106px;gap:12px;margin:10px 0}#farmBales36{display:block;margin-top:12px;color:#c3f0ca}#farmChamber36,#farmSpeed36{display:block;margin-top:7px;font-size:12px;font-variant-numeric:tabular-nums}
    #farmControls36{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0}#farmControls36 button{font-size:18px;padding:4px;touch-action:none}#farmActions36{display:flex;flex-wrap:wrap;gap:5px}#farmPanel36.mounted{top:140px}#farmSwitch36{background:#dcce70!important;color:#172c20!important;width:100%;font-weight:bold;margin:8px 0}
    #farmPrompt36{position:fixed;left:50%;bottom:98px;transform:translateX(-50%);max-width:90vw;z-index:18;padding:12px 18px;background:#254d32;color:white;border:1px solid #f3e7a0;border-radius:5px}
+   #farmUnloadGuide36{position:fixed;left:50%;bottom:max(150px,calc(env(safe-area-inset-bottom) + 116px));transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 28px);z-index:64;background:#0c2339f5;color:#eff9ff;border:1px solid #58bfff;border-radius:14px;padding:9px 14px;text-align:center;box-shadow:0 5px 24px #001630bb;pointer-events:none;font:600 14px/1.35 system-ui,sans-serif}
+   #farmUnloadPrimary36{display:block;margin:7px auto 0;min-height:48px;padding:8px 22px;border:2px solid #bcecff;border-radius:9px;background:#54c3ff;color:#061f35;font:800 18px/1.15 system-ui,sans-serif;cursor:pointer;pointer-events:auto}
+   #farmUnloadPrimary36:hover{background:#a1e3ff}#farmUnloadPrimary36:focus-visible{outline:3px solid #fff;outline-offset:3px}
+   #farmUnloadGuide36[hidden],#farmUnloadPrimary36[hidden]{display:none!important}
    #farmResult36{position:fixed;top:145px;left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));background:#eef8ef;color:#20372c;border:2px solid #62a773;border-radius:6px;padding:18px;z-index:20;text-align:center}#farmResult36 strong{font-size:22px}#farmResult36 p{line-height:1.5}
    #farmPanel36[hidden],#farmPrompt36[hidden],#farmResult36[hidden],#farmPanel36 [hidden]{display:none!important}body.farming-driving #forkliftPanel34,body.farming-driving #ambulancePanel35,body.farming-driving #forkliftPrompt34,body.farming-driving #ambulancePrompt35{display:none!important}
    @media(max-width:760px){#farmPanel36{top:auto;bottom:88px;right:8px;width:220px;max-height:calc(100vh - 245px)}#farmPanel36.mounted{top:auto;bottom:88px;width:calc(100vw - 16px);max-height:calc(100vh - 240px)}#farmPanel36.mounted #farmReadout36{grid-template-columns:1fr 80px;margin:8px 0}#farmPanel36.mounted #farmMap36{width:80px;height:108px}#farmPanel36.mounted #farmStatus36{margin:7px 0}#farmResult36{top:130px}body.farming-driving #farmPanel36:has(~ #farmResult36:not([hidden])) #farmMap36{display:none}}
@@ -465,6 +585,9 @@ const Farming36=(()=>{
   `;document.head.append(style);
   panel=document.createElement('details');panel.id='farmPanel36';panel.innerHTML='<summary>Agriculture: hay harvest</summary><p id="farmStatus36" role="status">Preparing field</p><div id="farmReadout36"><div><label for="farmHarvest36">Harvested <span id="farmHarvestValue36">0%</span></label><progress id="farmHarvest36" value="0" max="1"></progress><label for="farmBale36">Hay collected <span id="farmBaleValue36">0%</span></label><progress id="farmBale36" value="0" max="1"></progress><strong id="farmBales36">0 round bales</strong><span id="farmChamber36"></span><span id="farmSpeed36"></span></div><canvas id="farmMap36" width="212" height="288" aria-label="Field map: standing crop, cut hay, round bales and vehicles"></canvas></div><button id="farmSwitch36" hidden>Drive tractor-baler</button><div id="farmDrive36" hidden><div id="farmControls36"><button data-key="w" aria-label="Forward" title="Forward (W)">&#8593;</button><button data-key="s" aria-label="Reverse" title="Reverse (S)">&#8595;</button><button data-key="a" aria-label="Steer left" title="Steer left (A)">&#8592;</button><button data-key="d" aria-label="Steer right" title="Steer right (D)">&#8594;</button><button data-key=" " aria-label="Brake" title="Brake (Space)">&#9632;</button></div></div><div id="farmActions36"><button id="farmVisit36">Visit hay field</button><button id="farmExit36">Exit (T)</button><button id="farmView36" aria-label="Reset camera" title="Reset camera">&#8634;</button><button id="farmReset36" aria-label="Restart challenge" title="Restart challenge">Restart</button></div>';
   document.body.append(panel);
+  const guide=document.createElement('div');guide.id='farmUnloadGuide36';guide.hidden=true;
+  guide.innerHTML='<span id="farmUnloadHint36" role="status"></span><button type="button" id="farmUnloadPrimary36" hidden>Unload grain</button>';
+  document.body.append(guide);$('farmUnloadPrimary36').onclick=()=>{if(unloadCue(crop.snapshot())?.ready)toggleUnload();updateUI();};
   const grainReadout=document.createElement('span');grainReadout.id='farmGrain36';grainReadout.style.cssText='display:block;font-size:12px;margin-top:6px';$('farmChamber36').after(grainReadout);
   const unloadButton=document.createElement('button');unloadButton.id='farmUnload36';unloadButton.hidden=true;unloadButton.onclick=toggleUnload;$('farmActions36').append(unloadButton);
   const prompt=document.createElement('button');prompt.id='farmPrompt36';prompt.hidden=true;document.body.append(prompt);prompt.onclick=()=>enter();
@@ -478,6 +601,7 @@ const Farming36=(()=>{
   for(const id of ['forkliftPanel34','ambulancePanel35'])$(id)?.addEventListener('toggle',()=>{if($(id).open)panel.open=false;});
   window.addEventListener('keydown',e=>{
    if(editing())return;const k=e.key.toLowerCase();
+   if(e.target===$('farmUnloadPrimary36')&&(k===' '||k==='enter'))return;
    if(k==='u'&&s.mounted&&s.vehicle==='combine'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)toggleUnload();return;}
    if(k==='t'&&(s.mounted||nearVehicle())){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)(s.mounted?exit:()=>enter())();return;}
    if(s.mounted&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','escape'].includes(k)){
@@ -495,7 +619,7 @@ const Farming36=(()=>{
    clearSite();buildField();refreshShipments();Ambulance35.refreshWorld();s.status='ready';
   }catch(e){s.status='error';s.error=e.message;console.error(e);}updateUI();
  }
- return {init,update,draw,visit,enter,exit,reset,seatedPose,vehicleCamera,inside,get mounted(){return s.mounted;},snapshot:()=>({...s,...crop.snapshot(),auger,unloading,vehicles:structuredClone(vehicles),trailer:{...trailer},removed:[...removed]}),test:{vehicles,controls,cab,silos,hopper,pipeTip,toggleUnload,get crop(){return crop;},get physics(){return physics;},get models(){return models;},get trailer(){return trailer;},place(name,x,z,yaw){Object.assign(vehicles[name],{x,z,yaw,speed:0});physics[name].reset(x,z,yaw);if(name==='tractor'){trailer={...local(vehicles[name],0,-3.18*R),yaw};}if(s.mounted)seat();}}};
+ return {init,update,draw,visit,enter,exit,reset,seatedPose,vehicleCamera,inside,get mounted(){return s.mounted;},snapshot:()=>({...s,...crop.snapshot(),auger,unloading,vehicles:structuredClone(vehicles),trailer:{...trailer},removed:[...removed]}),test:{vehicles,controls,cab,silos,hopper,pipeTip,unloadingBay,receivingSilo,unloadCue:()=>unloadCue(crop.snapshot()),toggleUnload,get crop(){return crop;},get physics(){return physics;},get models(){return models;},get trailer(){return trailer;},place(name,x,z,yaw){Object.assign(vehicles[name],{x,z,yaw,speed:0});physics[name].reset(x,z,yaw);if(name==='tractor'){trailer={...local(vehicles[name],0,-3.18*R),yaw};}if(s.mounted)seat();}}};
 })();
 window.Farming36=Farming36;
 {

@@ -10,3 +10,31 @@
 #droneMap44{position:fixed;right:14px;bottom:145px;width:112px;height:145px;border:1px solid #829c84;border-radius:4px;z-index:65}
 #dronePanel44[hidden],#dronePrompt44[hidden],#droneMap44[hidden],#droneControls44[hidden]{display:none}.drone44-active #cameraBtn,.drone44-active #aim{display:none!important}
 
+
+/* A small reticle anchored to a real sprinkler head. No screen-wide arrows. */
+#droneInspectHint44 {
+ position:fixed;z-index:54;transform:translate(-50%,-50%);width:44px;height:44px;
+ display:grid;place-items:center;border:0;border-radius:50%;background:transparent;
+ color:#fff;padding:0;cursor:pointer;font:650 11px/1.2 system-ui;
+}
+#droneInspectHint44[hidden]{display:none!important}
+#droneInspectHint44::before {
+ content:"";width:23px;height:23px;box-sizing:border-box;border:2px solid #a6edff;
+ border-radius:50%;background:#1677ab1a;box-shadow:0 0 0 1px #123946bf,0 0 9px #37caff6e;
+}
+#droneInspectHint44 span {
+ position:absolute;top:38px;padding:5px 8px;border-radius:999px;white-space:nowrap;
+ color:#fff;background:#102d40ed;border:1px solid #a6edff94;
+ box-shadow:0 2px 8px #13233150;
+}
+#droneInspectHint44:hover::before,#droneInspectHint44:focus-visible::before {
+ border-color:white;background:#2fbbf252;
+}
+#droneInspectHint44:focus-visible{outline:2px solid #a6edff;outline-offset:1px}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none){
+ #droneInspectHint44::before{animation:drone44-inspection-breathe 1.8s ease-in-out infinite alternate;}
+}
+@keyframes drone44-inspection-breathe{from{transform:scale(.94)}to{transform:scale(1.14)}}
+@media (forced-colors:active){
+ #droneInspectHint44::before,#droneInspectHint44 span{color:ButtonText;background:ButtonFace;border-color:ButtonText;box-shadow:none}
+}

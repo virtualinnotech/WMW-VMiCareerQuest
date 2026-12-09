@@ -9,4 +9,41 @@
 .m99-print{font:14px/1.5 system-ui;color:#203037;overflow-wrap:anywhere}.m99-print h1{font-size:30px;line-height:1.2;margin:22px 0 8px}.m99-print h2{font-size:21px;margin:18px 0 8px}.m99-print h3{font-size:16px}.m99-print p{white-space:pre-wrap}.m99-print .m99-brand{width:260px;max-width:80%;height:auto}.m99-print .m99-name{font-size:26px;font-weight:700}.m99-print .m99-awards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:24px 0}.m99-print .m99-award{display:flex;gap:9px;align-items:center;font-size:12px}.m99-print svg{width:24px;height:24px}.m99-print .m99-logo{display:flex;gap:14px;align-items:center;padding:16px 0;border-top:1px solid #ccc;border-bottom:1px solid #ccc}.m99-print .m99-logo svg{width:45px;height:45px;color:var(--gem)}.m99-print .m99-answer{break-inside:avoid;border-bottom:1px solid #dbe1e4;padding:10px 0}.m99-print .m99-answer p{margin:5px 0 12px}.m99-print .m99-section{margin-top:28px}.m99-print .m99-label{font-weight:600;color:#43545c}
 #missions99 .m99-head h2{min-width:0;overflow-wrap:anywhere}#missions99 .m99-head>button{flex:none}#missions99 .m99-row h3{overflow-wrap:anywhere}
 
-@media print{@page{size:auto;margin:16mm}html,body{height:auto!important;overflow:visible!important;background:white!important}body>*{display:none!important}body>#certificate99{display:block!important}#certificate99{position:static!important;width:auto!important;margin:0;padding:0;color:#111;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}#certificate99 .m99-section{break-before:page;margin-top:0}#certificate99 .m99-award,#certificate99 .m99-logo{break-inside:avoid}}
+/* A quiet, standalone certificate on paper; the portfolio begins underneath. */
+.m99-print .m99-cert-paper {
+ box-sizing:border-box;position:relative;isolation:isolate;display:grid;justify-items:center;align-content:center;
+ gap:clamp(5px,1.2vw,12px);width:100%;min-height:clamp(340px,44vw,455px);
+ padding:clamp(27px,5.4vw,56px) clamp(17px,6vw,65px);
+ background:#fff;color:#182534;border:1px solid #b3c0ce;border-radius:2px;
+ box-shadow:0 6px 20px #0d17232b;text-align:center;text-shadow:none;
+}
+.m99-cert-paper::before {content:"";position:absolute;inset:8px;border:1px solid #dce3ea;pointer-events:none;z-index:-1;}
+.m99-cert-mark {display:flex;justify-content:center;align-items:center;padding:10px 15px;margin:0 0 7px;background:#152737;border-radius:6px;print-color-adjust:exact;-webkit-print-color-adjust:exact;}
+.m99-cert-mark img {display:block;width:clamp(116px,24vw,174px);height:auto;object-fit:contain;}
+#missions99 .m99-print .m99-cert-paper :is(h1,p,time),
+.m99-print .m99-cert-paper :is(h1,p,time) {margin:0;color:inherit;text-shadow:none!important;white-space:normal;}
+.m99-print .m99-cert-paper h1 {font:700 clamp(24px,4.9vw,43px)/1.13 Georgia,serif;letter-spacing:-.025em;}
+.m99-print .m99-cert-paper .m99-cert-kicker {font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.19em!important;color:#415568;}
+.m99-print .m99-cert-paper .m99-name {max-width:100%;min-width:min(194px,100%);padding:0 6px 7px;border-bottom:1px solid #a8b7c6;font:700 clamp(24px,4.7vw,38px)/1.16 Georgia,serif;overflow-wrap:anywhere;}
+.m99-print .m99-cert-paper .m99-cert-line {max-width:37ch;font-size:clamp(13px,2vw,16px);color:#34495a;}
+.m99-print .m99-cert-paper :is(.m99-cert-date,.m99-cert-test) {margin-top:4px;font-size:12px;font-weight:630;color:#4f6273;}
+.m99-print .m99-cert-paper .m99-cert-test {border:1px solid #a54d22;border-radius:2px;padding:5px 8px;color:#843918;background:#fff8f1;}
+#missions99[data-view=certificate] .m99-actions {margin:14px 0;}
+.m99-cert-records {box-sizing:border-box;margin-top:16px;padding:clamp(16px,3.5vw,30px);background:#fff;color:#202e3c;border-radius:3px;text-shadow:none;}
+#missions99 .m99-print .m99-cert-records :is(p,h2,h3,h4,strong,.m99-label) {color:inherit;text-shadow:none!important;}
+.m99-cert-records .m99-record-intro,.m99-cert-records h2 {margin-top:0;}
+.m99-cert-records h4 {break-after:avoid;}
+@media print {
+ @page mcqCertificate {size:letter landscape;margin:12mm;}
+ @page mcqPortfolio {size:letter portrait;margin:16mm;}
+ html,body {height:auto!important;overflow:visible!important;background:#fff!important;}
+ body>* {display:none!important;}
+ body>#certificate99 {display:block!important;position:static!important;width:auto!important;margin:0;padding:0;color:#111;background:#fff;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact;}
+ #certificate99 .m99-cert-paper {page:mcqCertificate;break-inside:avoid;min-height:175mm;padding:18mm;gap:3mm;box-shadow:none;}
+ #certificate99 .m99-cert-mark img {width:44mm;}
+ #certificate99 .m99-cert-paper h1 {font-size:32pt;}
+ #certificate99 .m99-name {font-size:27pt;}
+ #certificate99 .m99-cert-records {margin:0;padding:0;}
+ #certificate99 .m99-section {page:mcqPortfolio;break-before:page;margin-top:0;}
+ #certificate99 .m99-award,#certificate99 .m99-logo {break-inside:avoid;}
+}

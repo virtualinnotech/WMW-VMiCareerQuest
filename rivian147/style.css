@@ -8,3 +8,16 @@
 #rivian147 svg{width:23px;height:23px}
 #rivianPrompt147{position:fixed;z-index:185;bottom:92px;left:50%;transform:translateX(-50%);background:#173c31;color:#fff;border:1px solid #a8c4a6;border-radius:6px;padding:12px 22px;font:600 16px system-ui;cursor:pointer}
 body.rivian147-driving #aim,body.rivian147-driving #cameraBtn,body.rivian147-driving #scooter100,body.rivian147-driving #staffPrompt,body.rivian147-driving #leftTools,body.rivian147-driving #rightTools,body.rivian147-driving #hubPrompt,body.rivian147-driving #sectorShortcuts,body.rivian147-driving #challengeHud41,body.rivian147-driving #skillHud{display:none!important}
+
+/* Separate the rarely used recovery action from the main drive controls. */
+#rivianReset147{position:fixed;z-index:190;right:max(18px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;white-space:nowrap;border:1px solid var(--info-frost-rim,#e9faff);border-radius:17px;background:var(--info-glass-opaque,#263c49);box-shadow:0 4px 18px #15263266,inset 0 1px 2px #ffffffea,inset 0 -1px 1px #ffffff77;color:#fff;font:650 13px var(--info-frost-font,system-ui);cursor:pointer}
+#rivianReset147[hidden]{display:none!important}
+#rivianReset147 svg{width:16px;height:16px}
+#rivianReset147:hover{filter:brightness(1.14)}
+#rivianReset147:focus-visible{outline:3px solid #a1d8ff;outline-offset:2px}
+@supports (backdrop-filter:url("#mcqGlassBendCompact")){
+ body.liquid-lens-ready #rivianReset147{background:var(--info-lens-surface,#263c49);text-shadow:var(--info-glass-halo);backdrop-filter:url("#mcqGlassBendCompact") blur(2px) saturate(105%)}
+}
+@media(max-width:680px){#rivianReset147{bottom:calc(var(--rivian-drive-bar-height,160px) + 36px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-transparency:reduce){body.liquid-lens-ready #rivianReset147{background:var(--info-glass-opaque,#263c49);backdrop-filter:none;text-shadow:none}}
+@media(forced-colors:active){#rivianReset147,body.liquid-lens-ready #rivianReset147{background:ButtonFace;border-color:ButtonText;color:ButtonText;box-shadow:none;backdrop-filter:none;text-shadow:none}}

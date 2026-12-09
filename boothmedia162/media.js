@@ -38,7 +38,9 @@ window.BoothMedia162=(()=>{
   return out;
  }
 
- const prompt=document.createElement('button');prompt.id='boothMedia162Prompt';prompt.hidden=true;document.body.append(prompt);
+ const prompt=document.createElement('button');prompt.id='boothMedia162Prompt';prompt.hidden=true;prompt.dataset.boothPrompt='true';prompt.setAttribute('aria-keyshortcuts','E');
+ const promptKey=document.createElement('kbd');promptKey.setAttribute('aria-hidden','true');promptKey.textContent='E';
+ prompt.append(promptKey,document.createTextNode(' Explore booth'));document.body.append(prompt);
  const dialog=document.createElement('dialog');dialog.id='boothMedia162';dialog.setAttribute('aria-labelledby','boothMedia162Title');
  dialog.innerHTML='<h2 id="boothMedia162Title"></h2><p class="bm-source"></p><div class="bm-frame" hidden></div><p class="bm-note" hidden></p><div class="bm-actions"><a class="bm-open" target="_blank" rel="noopener noreferrer"></a><button type="button" class="bm-close">Back to the fair</button></div>';
  document.body.append(dialog);
@@ -71,7 +73,7 @@ window.BoothMedia162=(()=>{
   near=usable()?nearest():null;
   if(near&&window.nearestStaff){const s=nearestStaff();if(s&&angleTo(s.position)<near.angle+.17)near=null;}
   claim=!!near;prompt.hidden=!near;
-  if(near)prompt.textContent=near.kind==='video'?'E - Watch company video':'E - Open: '+near.title;
+
  }
  setInterval(check,CHECK_MS);
 

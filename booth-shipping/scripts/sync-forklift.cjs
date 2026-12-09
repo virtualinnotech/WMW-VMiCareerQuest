@@ -1,5 +1,7 @@
 const {mkdirSync,copyFileSync}=require('node:fs');
 const path=require('node:path');
+// These two shared student UI assets are served from the Worker public root.
+for(const file of ['informational-glass.css','informational-glass-optics.js'])copyFileSync(path.resolve(__dirname,'../../',file),path.resolve(__dirname,'../public',file));
 const loadingDestination=path.resolve(__dirname,'../public/loading155');mkdirSync(loadingDestination,{recursive:true});
 for(const file of ['loading.js','world.js','loading.css','title158.png'])copyFileSync(path.resolve(__dirname,'../../loading155',file),path.join(loadingDestination,file));
 require('node:fs').cpSync(path.resolve(__dirname,'../../loading155/art'),path.join(loadingDestination,'art'),{recursive:true});

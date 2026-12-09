@@ -25,7 +25,7 @@ function createFarmVehicle53(options={}){
   const front=wheel[1]==='F',left=wheel[2]==='L',pivot=options.wheels?.[wheel[1]+wheel[2]]||[left?.279:-.279,.1584,front?.4516:-.4784];
   return around(pivot,transform([0,0,0],[1,1,1],wheelRoll,front?frontAngle(left):0));
  }
- let ready=false,error=null,parts,physics,mounted=false,transition=0,leaving=false,door=0,saved,warningUntil=0,time=0,prompt,warning,controls,parkedCollider;
+ let ready=false,error=null,parts,physics,mounted=false,transition=0,leaving=false,door=0,saved,warningUntil=0,lastCropDriver='',time=0,prompt,warning,controls,parkedCollider;
  const parked=[];
  const local=(x,y,z)=>tp(transform([car.x,Y,car.z],[1,1,1],0,car.yaw),x,y,z);
  const busy=()=>window.FarmTruck67?.mounted||(truck&&FarmVehicles53.mounted)||Farming36.mounted||Ambulance35.mounted||Forklift34.mounted||Drone44.active||Crane39.active||Welding43.active||MRI42.active;
@@ -68,8 +68,23 @@ function createFarmVehicle53(options={}){
   const hit=raycast(target,dir,r,o=>!o.boundary),reach=hit?Math.max(.35,hit.distance-.12):r,now=performance.now(),dt=Math.min(.1,(now-viewAt)/1000);viewAt=now;
   viewReach=viewReach===null||reach<viewReach?reach:viewReach+(reach-viewReach)*Math.min(1,dt*5);
   camera=add(target,mul(dir,viewReach));return true;}
- function damage(v,width,length){if(Math.abs(v.speed)<.04)return;const a=Drone44.damage(v.x,v.z,v.yaw,width,length),b=Farming36.test.crop.damage(v.x,v.z,v.yaw,width,length);if(a+b)warningUntil=time+7;}
- function update(dt){if(!ready)return;if(window.FarmScene63&&!FarmScene63.active){prompt.hidden=controls.hidden=warning.hidden=true;document.body.classList.remove('utv-driving');return;}dt=Math.min(dt,.08);time+=dt;prompt.hidden=mounted||!near();controls.hidden=!mounted;document.body.classList.toggle('utv-driving',mounted);
+ // The combine and baler work the wheat field. Their route and approach angle are up to the player.
+ function damage(v,width,length,wheatEquipment=false){
+  if(Math.abs(v.speed)<.04)return;
+  const corn=Drone44.damage(v.x,v.z,v.yaw,width,length);
+  const wheat=wheatEquipment?0:Farming36.test.crop.damage(v.x,v.z,v.yaw,width,length);
+  if(corn||wheat){
+   const message=corn&&wheat?'Crop damage reduces your yield. Drive around standing crops.':
+    corn?'You’re driving over corn. Head back off the crop to protect your yield.':
+    'You’re driving over wheat. Head back off the crop to protect your yield.';
+   if(warning.textContent!==message)warning.textContent=message;
+   warningUntil=time+4;
+  }
+ }
+ function update(dt){if(!ready)return;if(window.FarmScene63&&!FarmScene63.active){prompt.hidden=controls.hidden=warning.hidden=true;document.body.classList.remove('utv-driving');return;}dt=Math.min(dt,.08);time+=dt;
+  const cropDriver=mounted?'utility':!truck&&Farming36.mounted?'wheat equipment':'';
+  if(cropDriver!==lastCropDriver){lastCropDriver=cropDriver;warningUntil=0;}
+  prompt.hidden=mounted||!near();controls.hidden=!mounted;document.body.classList.toggle('utv-driving',mounted);
   if(!state.paused&&!document.hidden){
    for(let i=debris.length-1;i>=0;i--){const p=debris[i];p.life-=dt;if(p.life<=0){debris.splice(i,1);continue;}p.vy-=7*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.spin+=dt*9;if(p.y<Y+p.size/2){p.y=Y+p.size/2;p.vy=Math.abs(p.vy)*.28;p.vx*=.7;p.vz*=.7;}}
    for(const p of parked){const v=p.controller?p.controller.snapshot():Farming36.test.vehicles[p.name];Matter.Body.setPosition(p.body,{x:v.x*100,y:v.z*100});Matter.Body.setAngle(p.body,-v.yaw);}
@@ -79,7 +94,7 @@ function createFarmVehicle53(options={}){
      const b=FarmBoundary48.bounds,ex=Math.abs(Math.cos(car.yaw))*width/2+Math.abs(Math.sin(car.yaw))*length/2,ez=Math.abs(Math.sin(car.yaw))*width/2+Math.abs(Math.cos(car.yaw))*length/2,x=clamp(car.x,b.left+.15+ex,b.right-.15-ex),z=clamp(car.z,b.north+.15+ez,b.south-.15-ez);if(x!==car.x||z!==car.z){const normalSpeed=Math.abs(car.speed*(x!==car.x?Math.sin(car.yaw):Math.cos(car.yaw)));if(normalSpeed>.65)impact({speed:normalSpeed,x:car.x,z:car.z,name:'Farm fence'});car.x=x;car.z=z;car.speed=0;physics.reset(x,z,car.yaw);toast(truck?'The GMC stays on the farm.':'The UTV stays on the farm.');}damage(car,width,length);
     }if(mounted)seat();
    }
-   if(!truck&&Farming36.mounted){const s=Farming36.snapshot(),v=s.vehicles[s.vehicle];damage(v,s.vehicle==='tractor'?1.02:1.65,1.7);}
+   if(!truck&&Farming36.mounted){const s=Farming36.snapshot(),v=s.vehicles[s.vehicle];damage(v,s.vehicle==='tractor'?1.02:1.65,1.7,true);}
   }else if(mounted){physics.stop();car.speed=0;held.clear();}
   warning.hidden=time>warningUntil||warningUntil===0;
  }
@@ -89,7 +104,7 @@ function createFarmVehicle53(options={}){
   const css=document.createElement('style');css.textContent=`#utvPrompt53,#cropWarning53,#utvControls53{position:fixed;left:50%;transform:translateX(-50%);z-index:70;box-sizing:border-box;border:1px solid #a9caba;background:#18352eef;color:white;border-radius:6px;padding:10px 14px;font:13px/1.4 system-ui;max-width:calc(100vw - 24px)}#utvPrompt53{bottom:150px}#cropWarning53{bottom:145px;width:560px;background:#382d18ef;border-color:#dbb865;text-align:center}#utvControls53{bottom:100px;display:flex;gap:6px;padding:5px}#utvControls53 button{width:34px;height:34px;padding:0;border:1px solid #719887;background:#294a3b;color:white;border-radius:50%;touch-action:none}#utvPrompt53[hidden],#cropWarning53[hidden],#utvControls53[hidden]{display:none}body.utv-driving #cameraBtn{display:none!important}`;if(truck)css.textContent=css.textContent.replaceAll('53','67')+'#utvBreakdown67{position:fixed;inset:30% 20%;z-index:90;background:#18352eef;color:white;padding:24px;border-radius:6px}#utvBreakdown67[hidden]{display:none}';document.head.append(css);
   prompt=document.createElement('button');prompt.id='utvPrompt'+(truck?'67':'53');prompt.textContent=truck?'T · Drive farm GMC':'T · Drive farm UTV';prompt.onclick=enter;prompt.hidden=true;document.body.append(prompt);
   breakdown=document.createElement('section');breakdown.id='utvBreakdown'+(truck?'67':'56');breakdown.hidden=true;breakdown.innerHTML='<h2>UTV broken down</h2><p>Too many impacts damaged the UTV. Recover it to the garage to continue. Your irrigation mission will be saved.</p><button>Recover to garage</button>';if(truck)breakdown.innerHTML=breakdown.innerHTML.replaceAll('UTV','GMC truck');breakdown.querySelector('button').onclick=recover;document.body.append(breakdown);
-  warning=document.createElement('div');warning.id='cropWarning'+(truck?'67':'53');warning.setAttribute('role','status');warning.textContent='Damaging crops will affect your yield. Keep vehicles on designated paths to gain the highest crop yields.';warning.hidden=true;document.body.append(warning);
+  warning=document.createElement('div');warning.id='cropWarning'+(truck?'67':'53');warning.setAttribute('role','status');warning.hidden=true;document.body.append(warning);
   controls=document.createElement('div');controls.id='utvControls'+(truck?'67':'53');controls.hidden=true;for(const [key,label,symbol] of [['w','Forward','↑'],['s','Reverse','↓'],['a','Steer left','←'],['d','Steer right','→'],[' ','Brake','■'],['exit','Exit UTV','×']]){const b=document.createElement('button');b.textContent=symbol;b.title=truck&&key==='exit'?'Exit GMC truck':label;b.setAttribute('aria-label',b.title);if(key==='exit')b.onclick=()=>exit();else{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.add(key);};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held.delete(key);}controls.append(b);}document.body.append(controls);
   window.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||state.paused)return;const k=e.key.toLowerCase();if(k==='t'&&(mounted||near())){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)(mounted?exit:enter)();}else if(mounted&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','escape'].includes(k)){e.preventDefault();e.stopImmediatePropagation();if(k==='escape')exit();else held.add(k);}},{capture:true});window.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{held.clear();if(mounted){physics.stop();car.speed=0;}});
   const exhibit=new URLSearchParams(location.search).get('exhibit');ready=true;if(exhibit===(truck?'truck':'utv')||(!truck&&exhibit==='truck'))visit();

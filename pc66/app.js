@@ -1,6 +1,6 @@
 import {parts,buildSteps,bootSteps,sources,installationList} from './curriculum.js?v=20261009-hardware85';
-import {create} from './core.js?v=20261009-detail78';
-import {workshop} from './scene.js?v=20261020-loading155';
+import {create} from './core.js?v=20261209-rotation1';
+import {workshop} from './scene.js?v=20261209-rotation3';
 import {builds,collectionKey,rewardState,earnReward} from './collection.js?v=20261009-collection86';
 import {testTrack,preloadTestTrack} from './race.js?v=20261020-loading155';
 const $=id=>document.getElementById(id),key='micq.pc-builder66.v1';
@@ -53,7 +53,12 @@ function render(){const firstReward=earnReward(reward,game);if(reward.unlocked){
  document.body.classList.toggle('desk-mode',s.phase==='boot'||s.phase==='complete');$('monitorFocus').hidden=s.phase!=='boot'&&s.phase!=='complete';scheduleBoot();
  updateChecklist(s);
  document.querySelectorAll('nav [data-phase]').forEach(n=>{const phases=['learn','build','boot','complete'];n.classList.toggle('active',n.dataset.phase===s.phase);n.classList.toggle('done',phases.indexOf(n.dataset.phase)<phases.indexOf(s.phase));});
- $('quiz').replaceChildren();$('inventory').replaceChildren();$('next').hidden=true;$('source').hidden=true;$('boot-screen').hidden=true;$('rotate').disabled=s.phase!=='build'||step?.orientation==null||$('reference').checked;$('feedback').textContent=feedback;
+ $('quiz').replaceChildren();$('inventory').replaceChildren();$('next').hidden=true;$('source').hidden=true;$('boot-screen').hidden=true;$('rotate').disabled=s.phase!=='build'||step?.orientation==null||$('reference').checked;
+ // Prompt before the first socket click, and keep coaching until the part aligns.
+ const needsAlignment=!$('rotate').disabled&&s.orientation!==0&&step?.part===s.selected;
+ $('rotate').classList.toggle('needs-alignment',needsAlignment);
+ if(needsAlignment)$('rotate').setAttribute('aria-describedby','detail');else $('rotate').removeAttribute('aria-describedby');
+ $('feedback').textContent=feedback;
  $('progress').value=(s.learned.length+s.step+s.boot)/(parts.length+buildSteps.length+bootSteps.length)*100;
  if(s.phase==='learn'){
   const p=parts[s.lesson];$('counter').textContent=`MEET THE PARTS ${s.lesson+1} / ${parts.length}`;$('title').textContent=p.name;$('spec').textContent='';$('description').textContent=p.role;$('detail').textContent='';
@@ -76,7 +81,7 @@ function render(){const firstReward=earnReward(reward,game);if(reward.unlocked){
   $('next').hidden=false;$('next').disabled=false;$('next').textContent=race?'End test drive':'Test graphics';$('next').onclick=()=>race?stopRace():startRace();
  }
  $('spec').hidden=!$('spec').textContent;$('detail').hidden=!$('detail').textContent;
- if(view){view.choosePC(s.phase==='complete'?reward.selected:'original');view.setView({...s,lessonPart:parts[s.lesson].id},step,$('reference').checked);view.suspend(!embeddedVisible);}
+ if(view){view.choosePC(s.phase==='complete'?reward.selected:'original');view.setView({...s,lessonPart:parts[s.lesson].id,rotationGuidePart:needsAlignment?s.selected:null},step,$('reference').checked);view.suspend(!embeddedVisible);}
 }
 for(const p of parts){const row=document.createElement('div');row.className='spec-row';const name=document.createElement('strong');name.textContent=p.name;const spec=document.createElement('p');spec.textContent=p.spec;const detail=document.createElement('p');detail.textContent=p.detail;const a=document.createElement('a');a.textContent=sources[p.source][0];a.href=sources[p.source][1];a.target='_blank';a.rel='noopener';row.append(name,spec,detail,a);$('spec-list').append(row);}
 const notes=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Full assembly notes';notes.append(summary);for(const item of buildSteps){const row=document.createElement('p'),title=document.createElement('strong');title.textContent=item.title+': ';row.append(title,document.createTextNode(item.note));notes.append(row);}$('spec-list').append(notes);
@@ -87,7 +92,7 @@ for(const build of builds){const tile=button('',()=>{if(!reward.unlocked)return;
 $('collection-open').onclick=()=>{if(!reward.unlocked)return;for(const tile of collectionDialog.querySelectorAll('[data-build]'))tile.setAttribute('aria-pressed',String(tile.dataset.build===reward.selected));collectionDialog.showModal();};
 $('specs').onclick=()=>$('build-sheet').showModal();$('restart').onclick=()=>$('reset-dialog').showModal();$('cancel-reset').onclick=()=>$('reset-dialog').close();$('confirm-reset').onclick=()=>{game=create();feedback='';race?.dispose();race=null;view?.desktop.setRace(false);document.body.classList.remove('monitor-race');$('race').hidden=$('race-controls').hidden=true;$('reference').checked=false;$('reset-dialog').close();save();render();};
 $('exit').onclick=()=>{if(window.PCStandalone91){view?.award.close();view?.home();return;}if(parent!==window)notify('pc66-close');else location.href='../venue-frame.html?challenge=pc';};
-$('home').onclick=()=>view?.home();$('zoomIn').onclick=()=>view?.zoom(.82);$('zoomOut').onclick=()=>view?.zoom(1.22);$('rotate').onclick=()=>{game.rotate();feedback='';render();};$('reference').onchange=render;
+$('home').onclick=()=>view?.home();$('zoomIn').onclick=()=>view?.zoom(.82);$('zoomOut').onclick=()=>view?.zoom(1.22);$('rotate').onclick=()=>{game.rotate();if(!game.state.orientation)feedback='';render();};$('reference').onchange=render;
 const displayBuild=button('Display Build',()=>{if(game.state.phase!=='complete'||!reward.unlocked||race)return;if(window.PCStandalone91){if(view.award.active){view.award.close();displayBuild.lastChild.textContent='Display Build';}else{view.award.show();displayBuild.lastChild.textContent='Back to Setup';}return;}const id=reward.selected;try{localStorage.setItem('micq.pc-builder66.showcase.v1',JSON.stringify({id}));}catch{}if(parent!==window)notify('pc66-display',{id});else location.href='../venue-frame.html?v=20261009-showcase90&challenge=pc';},'rotate-3d');displayBuild.id='display-build';displayBuild.hidden=true;document.getElementById('workspace').append(displayBuild);
 const monitorFocus=button('',()=>view?.focusMonitor(),'monitor');monitorFocus.id='monitorFocus';monitorFocus.title='Focus monitor';monitorFocus.setAttribute('aria-label','Focus monitor');monitorFocus.hidden=true;document.querySelector('.view-tools').append(monitorFocus);
 for(const [id,setting]of [['autoRotate','rotation'],['airflow','airflow'],['rgb','rgb'],['glass','glass']])$(id).onclick=()=>{if(!view)return;const current=view.snapshot().viewer[setting],next=!current;view.viewer({[setting]:next});$(id).setAttribute('aria-pressed',String(setting==='glass'?!next:next));};

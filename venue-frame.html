@@ -4,7 +4,7 @@
 // Chrome's autofill (filling a name or school) sends key events with no key;
 // the game's keyboard handlers expect one, and an error while the fair loads
 // stops loading. Those events stop here, first; the autofill itself still works.
-for(const type of ['keydown','keyup','keypress'])addEventListener(type,e=>{if(typeof e.key!=='string')e.stopImmediatePropagation();},true);
+for(const type of ['keydown','keyup','keypress'])addEventListener(type,e=>{if(typeof e.key!=='string'){e.stopImmediatePropagation();return;}window.MissionUI99?.guardBlockedInput(e);},true);
 // Browsers can block storage for a game shown inside another website (school
 // cookie settings, private windows). Keep this visit's saves in memory then;
 // journey codes still save progress to the server.
@@ -13,6 +13,8 @@ for(const name of ['localStorage','sessionStorage'])try{window[name].getItem('mc
 <script src="./desktop141/device.js?v=141"></script>
 <link rel="stylesheet" href="./loading155/loading.css?v=158">
 <link rel="stylesheet" href="./home179/home.css?v=20261207-roster16">
+<link rel="stylesheet" href="./informational-glass.css?v=20261209-mission-guard2">
+<script defer src="./informational-glass-optics.js?v=20261209-lens2"></script>
 <link rel="preload" as="image" href="./loading155/art/front-entrance.webp">
 <link rel="preload" as="image" href="./loading155/title158.png">
 <script src="./loading155/loading.js?v=20261027-home179"></script>
@@ -35,7 +37,7 @@ for(const name of ['localStorage','sessionStorage'])try{window[name].getItem('mc
 <script src="./city106/lighting131/core.js?v=20261016-lighting131"></script>
 <script src="./city106/lighting131/runtime.js?v=20261022-pacing164"></script>
 <script src="./city106/materials129.js?v=20261021-crash162"></script>
-<link rel="stylesheet" href="./missions99/ui.css?v=20261019-hotel148">
+<link rel="stylesheet" href="./missions99/ui.css?v=20261209-certificate1">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#d7e7ef;color:#f0f7ff}button,input,select,textarea{font:inherit}button,select,summary{cursor:pointer}button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #68dcde;outline-offset:3px}button{border:1px solid #ffffff25;color:inherit;background:#ffffff09;border-radius:9px;padding:9px 12px;font-size:12px;transition:background .16s}button:hover{background:#ffffff20}button.active{background:#16516a;border-color:#5cd5e6}select{color:#f1f8ff;background:#152c40;border:1px solid #ffffff30;border-radius:8px;padding:8px 10px;font-size:12px}#canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}header{position:fixed;top:18px;left:20px;right:20px;display:flex;align-items:center;gap:16px;pointer-events:none}header>*{pointer-events:auto}.brand{background:#102437ed;box-shadow:0 8px 28px #081b2b22;border:1px solid #ffffff20;border-radius:13px;padding:13px 18px}.brand small{display:block;color:#8adce8;font-size:9px;letter-spacing:.22em;font-weight:700;margin-bottom:4px}.brand strong{font-size:20px;font-weight:620;letter-spacing:-.025em}.chip{background:#102437eb;border:1px solid #bfffee30;border-radius:30px;color:#a1ead3;font-size:9px;font-weight:750;letter-spacing:.09em;padding:10px 13px;box-shadow:0 6px 20px #081b2b13}.chip.warning{color:#ffe0a1;background:#543916ee}nav{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:#102437ed;border:1px solid #ffffff20;border-radius:12px;padding:8px;max-width:650px;box-shadow:0 8px 28px #081b2b22}.panel{background:#102437ef;border:1px solid #ffffff22;border-radius:12px;box-shadow:0 8px 28px #081b2b22;backdrop-filter:blur(10px)}#leftTools{position:fixed;left:20px;bottom:20px;width:290px;display:flex;flex-direction:column;gap:8px}.readout{padding:13px 15px}.kicker{font-size:9px;font-weight:750;color:#8fd4e1;letter-spacing:.15em;text-transform:uppercase;margin-bottom:7px}.coords{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;letter-spacing:.01em}.subrow{margin-top:7px;font-size:11px;color:#b4c7d4;display:flex;justify-content:space-between}details.panel{padding:0 14px}summary{padding:12px 0;font-size:12px;font-weight:650;color:#deedf7}details[open] summary{border-bottom:1px solid #ffffff15;margin-bottom:10px}.helptext{font-size:11px;line-height:1.85;color:#c4d6e2;padding-bottom:12px}kbd{font:600 10px ui-monospace,monospace;background:#ffffff12;border:1px solid #ffffff20;border-radius:4px;padding:1px 4px;color:#fff}.setting{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;padding:7px 0}.setting input{accent-color:#51c5dd;width:15px;height:15px}.settingsFoot{font-size:10px;line-height:1.5;color:#aabfce;margin:7px 0 13px}#rightTools{position:fixed;right:20px;bottom:20px;width:320px}#contactBox{padding:14px 16px;border-color:#ffffff25;transition:border-color .15s}#contactBox.hot{border-color:#efb77a}#contactName{font-size:12px;line-height:1.45;overflow-wrap:anywhere;color:#f3f8fc;margin:4px 0 7px;max-height:55px;overflow:auto}#contactType{font-size:10px;color:#a9c4d4}#notesPanel{margin-top:8px}textarea{width:100%;height:56px;resize:vertical;color:#eef7fd;background:#081b2c;border:1px solid #ffffff22;border-radius:7px;font-size:11px;padding:8px}.buttonRow{display:flex;gap:7px;margin:8px 0 12px}.buttonRow button{flex:1;font-size:11px;padding:8px}#stats{font-size:9px;line-height:1.5;color:#8aa5b7;margin:7px 0 12px}#ghostBanner{position:fixed;top:105px;left:50%;transform:translateX(-50%);background:#6d4317ef;border:1px solid #efb569;color:#ffead0;border-radius:9px;padding:10px 18px;font-size:12px;text-align:center;pointer-events:none}#toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);max-width:min(500px,80vw);padding:13px 18px;background:#102437f5;border:1px solid #8adddf70;border-radius:10px;font-size:12px;line-height:1.45;text-align:center;z-index:8;box-shadow:0 8px 30px #00152630;pointer-events:none}#loading{position:fixed;inset:0;background:#0c2236;display:grid;place-content:center;text-align:center;padding:30px;z-index:20}#loading[hidden],[hidden]{display:none!important}#loading h1{font-size:30px;letter-spacing:-.035em;font-weight:550}#loading p{font-size:13px;color:#adc9d9;max-width:500px;line-height:1.7}#spinner{width:28px;height:28px;border:2px solid #ffffff20;border-top-color:#6bdbdf;border-radius:50%;margin:auto;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}#aim{position:fixed;left:50%;top:50%;width:4px;height:4px;background:#ffffffaa;box-shadow:0 0 2px #163247;border-radius:50%;pointer-events:none}
 @media(max-width:1100px){header{gap:8px}.brand strong{font-size:17px}.brand{padding:10px 13px}nav{max-width:600px}#mode{display:none}#leftTools{width:250px}#rightTools{width:260px}}
@@ -2708,7 +2710,34 @@ const places={
  busSide:{label:'Three buses on side street',p:[218.5*.3,1.05,47*.3],yaw:-Math.PI/2}
 };
 function showError(message){Loading155.fail(message);}
-function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,5000);}
+// Fit short game status messages in a clear lane. Query actual student controls
+// rather than assuming desktop or phone positions, and only while a toast is up.
+const TOAST_NAV43='#sectorShortcuts,#cameraBtn,#controlsIconBtn,#missionIconBtn,#skillHud,#challengeHud41,#scooter100,#rivian147,#farmReturn63,#networkActions40,#droneControls44,#utvControls53,#utvControls67,#challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,#dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadGuide36,#ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67';
+function placeToast43(){
+ const note=$('toast');if(!note||note.hidden)return;
+ const box=note.getBoundingClientRect(),viewHeight=document.documentElement.clientHeight,gap=12;
+ const navRectangles=[];
+ for(const control of document.querySelectorAll(TOAST_NAV43)){
+  if(control.hidden)continue;const r=control.getBoundingClientRect();
+  if(!r.width||!r.height||r.right<box.left-gap||r.left>box.right+gap)continue;
+  if(getComputedStyle(control).visibility==='hidden')continue;
+  navRectangles.push(r);
+ }
+ let bottom=viewHeight-32;
+ for(const r of navRectangles.sort((a,b)=>b.bottom-a.bottom)){
+  if(bottom>r.top-gap&&bottom-box.height<r.bottom+gap)bottom=r.top-gap;
+ }
+ const inside=bottom-box.height>=gap;
+ note.classList.toggle('toast-no-space',!inside);
+ if(inside){const inset=Math.ceil(viewHeight-bottom)+'px';if(note.style.bottom!==inset)note.style.bottom=inset;}
+}
+function toast(message){
+ const note=$('toast');note.textContent=message;note.hidden=false;placeToast43();
+ clearInterval(toast.layout);toast.layout=setInterval(placeToast43,100);
+ clearTimeout(toast.timer);toast.timer=setTimeout(()=>{note.hidden=true;clearInterval(toast.layout);},5000);
+}
+window.addEventListener('resize',placeToast43);
+
 function teleport(name,notify=false){const place=places[name];if(!place)return;if(!$('places').querySelector('option[value="'+name+'"]')){const o=document.createElement('option');o.value=name;o.textContent=place.label;$('places').append(o);}state.overview=place.view?{camera:[...place.view.camera],target:[...place.view.target]}:null;lastPlace=name;player.position=[place.p[0],place.p[1]-(place.scaledPlayer?0:.9*(1-PLAYER_SCALE)),place.p[2]];player.position[1]=Math.max(player.position[1],floorHeightAt(player.position[0],player.position[2])+PHYSICS.radii[1]+.14);player.yaw=place.yaw;player.vy=0;player.grounded=false;player.walkAmount=0;walkCameraReturning=false;state.orbitYaw=0;state.pitch=.1;contact=null;contactAt=0;accumulator=0;keys.clear();$('places').value=name;
  // Drop onto actual geometry, not a clamped Y plane.
  if(!state.ghost)for(let i=0;i<100;i++)advancePlayer(PHYSICS.step,{});
@@ -4572,7 +4601,7 @@ const MissionList={
  },
  render(){const done=MISSIONS.filter(m=>MissionSystem.missionDone(m)).length;
   if($('missionCountBadge'))$('missionCountBadge').textContent=done+'/'+MISSIONS.length;
-  const ring=$('missionRingFill');if(ring)ring.style.strokeDashoffset=String(351.86*(1-done/MISSIONS.length));
+  const ring=$('missionRingFill');if(ring){ring.style.visibility=done?'visible':'hidden';ring.style.strokeDashoffset=String(351.86*(1-done/MISSIONS.length));}
   if($('missionIconBtn'))$('missionIconBtn').classList.toggle('missions-full',done===MISSIONS.length);
  },
  open(){window.MissionUI99?.open();},
@@ -4667,8 +4696,8 @@ function revealStudentGamification(){
 <script src="./ambulance35/vehicle-physics.js?v=20261021-crash162"></script>
 <script src="./ambulance35/driving154.js?v=20261020-driving154"></script>
 <script src="./ambulance35/minimap120.js?v=20261015-recovery123"></script>
-<script src="./ambulance35/ambulance.js?v=20261105-chase189"></script>
-<script src="./farming36/farming.js?v=20261026-boy177"></script>
+<script src="./ambulance35/ambulance.js?v=20261209-ambulance-stop"></script>
+<script src="./farming36/farming.js?v=20261209-pullin1"></script>
 <script src="./robotics37/robot-core.js?v=20260929-robot1"></script>
 <script src="./robotics37/console.js?v=20261019-hospitality141"></script>
 <script src="./robotics37/robotics.js?v=20261019-hospitality141"></script>
@@ -4690,27 +4719,27 @@ function revealStudentGamification(){
 <script src="./drone44/display.js?v=20261012-corn97"></script>
 <script src="./drone44/terrain-surface.js?v=20261009-fit91"></script>
 <script src="./drone44/farm-boundary.js?v=20261009-ground95"></script>
-<script src="./drone44/drone.js?v=20261019-hospitality141"></script>
+<script src="./drone44/drone.js?v=20261209-autoland1"></script>
 <script src="./drone44/stables.js?v=20261002-country63"></script>
 <script src="./drone44/farmer.js?v=20261202-hat192"></script>
-<script src="./drone44/farm-vehicles.js?v=20261202-recover193"></script>
-<script src="./drone44/garage93.js?v=20261009-pickup94"></script>
-<script src="./drone44/homestead.js?v=20261009-garage93"></script>
+<script src="./drone44/farm-vehicles.js?v=20261209-cropguard1"></script>
+<script src="./drone44/garage93.js?v=20261209-stallfit2"></script>
+<script src="./drone44/homestead.js?v=20261209-stallfit1"></script>
 <script src="./drone44/farmstead.js?v=20261020-loading155"></script>
-<script src="./drone44/farm-scene.js?v=20261020-loading155"></script>
+<script src="./drone44/farm-scene.js?v=20261209-farmclean3"></script>
 <script src="./pc66/arena.js?v=20261009-showcase92"></script>
 <script src="./pc66/room.js?v=20261009-room88"></script>
-<script src="./pc66/venue.js?v=20261022-pacing164"></script>
-<script src="./robotics37/challenge-hud.js?v=20261019-hospitality141"></script>
+<script src="./pc66/venue.js?v=20261209-scrollin2"></script>
+<script src="./robotics37/challenge-hud.js?v=20261209-ambulancehud1"></script>
 <script src="./hibachi145/core.js?v=20261019-hibachi145"></script>
 <script src="./hibachi145/scene.js?v=20261020-driving154"></script>
 <script src="./hibachi145/runtime.js?v=20261021-crash162"></script>
 <script src="./hotel146/scene.js?v=20261020-hotel154"></script>
 <script src="./hotel146/runtime.js?v=20261021-crash162"></script>
 <script src="./rivian147/scene.js?v=20261020-driving159"></script>
-<script src="./rivian147/runtime.js?v=20261105-chase189"></script>
+<script src="./rivian147/runtime.js?v=20261209-unwedge1"></script>
 <script src="./ambulance35/indoor-performance154.js?v=20261020-driving154"></script>
-<script src="./missions99/ui.js?v=20261027-logo181"></script>
+<script src="./missions99/ui.js?v=20261209-mission-guard2"></script>
 <script src="./journey166/journey.js?v=20261116-lastname190"></script>
 <script src="./visitors100/rides103-data.js?v=20261012-rides104"></script>
 <script src="./city106/street128/bike-data.js?v=20261016-street128"></script>
@@ -4718,7 +4747,7 @@ function revealStudentGamification(){
 <script src="./visitors100/scooter.js?v=20261027-gait179"></script>
 <script src="./fall173/fall.js?v=20261207-roster16"></script>
 <link rel="stylesheet" href="./boothmedia162/media.css?v=20261022-media162">
-<script src="./boothmedia162/media.js?v=20261022-media162"></script>
+<script src="./boothmedia162/media.js?v=20261209-explore-booth1"></script>
 <script src="./visitors100/wayfinder103.js?v=20261022-pacing164"></script>
 <link rel="stylesheet" href="./visitors100/rewards.css?v=20261023-segways168">
 <script src="./loading155/world.js?v=20261027-home179"></script>

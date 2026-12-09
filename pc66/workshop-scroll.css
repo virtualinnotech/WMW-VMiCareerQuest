@@ -1,0 +1,55 @@
+/* Native scrollbars belong to inset viewports, not the rounded glass shells. */
+body > :is(#build-sheet,#pc-collection,#reset-dialog).pc-contained-dialog[open] {
+ --dialog-gutter:clamp(17px,4vw,28px);
+ display:flex;
+ flex-direction:column;
+ max-height:min(90dvh,calc(100dvh - 24px));
+ max-block-size:min(90dvb,calc(100dvb - 24px));
+ min-width:0;
+ padding:0;
+ overflow:hidden;
+ overflow:clip;
+}
+.pc-contained-dialog > .pc-dialog-head {
+ display:flex;
+ flex:none;
+ align-items:flex-start;
+ justify-content:space-between;
+ gap:10px;
+ background:transparent;
+ border:0;
+ padding:clamp(15px,3vw,24px) var(--dialog-gutter) 12px;
+}
+.pc-contained-dialog > .pc-dialog-head :is(h2,#collection-title) {
+ margin:0;
+ overflow-wrap:anywhere;
+}
+.pc-contained-dialog > .pc-dialog-head > form {flex:none;margin:0;}
+.pc-contained-dialog > .pc-dialog-head .close {float:none;}
+.pc-contained-dialog > .pc-dialog-scroll {
+ min-width:0;
+ min-height:0;
+ margin:0 9px 11px;
+ padding:0 calc(var(--dialog-gutter) - 9px) 12px;
+ overflow:auto;
+ overscroll-behavior:contain;
+ scrollbar-width:thin;
+ scrollbar-gutter:stable;
+ border-radius:10px;
+ overflow-wrap:anywhere;
+}
+.pc-contained-dialog > .pc-dialog-scroll:focus-visible {outline:2px solid var(--light-accent,#0071e3);outline-offset:-3px;}
+.pc-dialog-scroll > p:first-child {margin-top:0;}
+.pc-dialog-scroll .dialog-actions {flex-wrap:wrap;}
+body :is(#build-list,#lesson) {
+ min-width:0;
+ min-height:0;
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+ scrollbar-gutter:stable;
+}
+@media (forced-colors:active) {
+ body :is(.pc-dialog-scroll,#build-list,#lesson) {scrollbar-color:auto;}
+ .pc-contained-dialog > .pc-dialog-scroll:focus-visible {outline-color:Highlight;}
+}

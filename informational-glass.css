@@ -1,0 +1,881 @@
+/* Student information surfaces. Inspired by ybouane/liquidglass's clear center and curved
+   edge refraction; compositor SVG optics, no DOM capture or extra WebGL canvas. */
+:root {
+ --info-glass-halo: 0 1px 1px #071722,0 0 2px #071722,0 1px 5px #071722ed;
+ --info-lens-surface: linear-gradient(164deg,#f4fcff46 0%,#f9feff0a 6%,transparent 20%,transparent 82%,#2373ab12 96%,#edfaff50 100%),rgba(174,217,244,.085);
+ --info-glass-opaque: #263c49;
+ --info-frost-text: #fff;
+ --info-frost-secondary: #fff;
+ --info-frost-rim: #f3fbffe8;
+ --info-frost-font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+ --info-frost-depth: 0 11px 34px #15263251,0 1px 3px #182c424d,inset 0 1px 1px #fff,inset 0 0 0 2px #e0f7ff57,inset 0 -3px 3px #152c4c43,inset 0 3px 4px #fff9;
+ --info-frost-action: linear-gradient(174deg,#f9fefff5,#dcf4ffd9 46%,#a5d4ebed 94%,#d7f2fff5);
+ --info-frost-action-ink: #102f40;
+}
+body :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67,#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt), body #weldWarning43 > section {
+ color:var(--info-frost-text)!important;
+ font-weight:600!important;
+ background:var(--info-glass-opaque)!important;
+ border:1px solid var(--info-frost-rim)!important;
+ border-radius:25px!important;
+ box-shadow:var(--info-frost-depth)!important;
+ font-family:var(--info-frost-font)!important;
+}
+@supports (backdrop-filter:url("#mcqGlassBend")) {
+ body.liquid-lens-ready :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67,#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt), body.liquid-lens-ready #weldWarning43 > section {
+  background:var(--info-lens-surface)!important;
+  text-shadow:var(--info-glass-halo);
+  backdrop-filter:url("#mcqGlassBend") blur(2px) saturate(105%)!important;
+ }
+ body.liquid-lens-ready :is(#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67,#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt,#tourTooltip) {
+  backdrop-filter:url("#mcqGlassBendCompact") blur(2px) saturate(105%)!important;
+ }
+ /* Optical clarity under headings/body; readability follows glyphs, not a milky panel wash. */
+ body.liquid-lens-ready #dronePanel44 p { text-shadow:var(--info-glass-halo); font-weight:600; }
+ body.liquid-lens-ready :is(#controlsCard,#hubDialog) :is(.controls-block,#hubAnswer,#hubQuick button) { text-shadow:none; }
+}
+body :is(#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67,#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt,#tourTooltip) {
+ border-radius:17px!important;
+ box-shadow:0 6px 22px #182c423d,inset 0 1px 2px #ffffffea,inset 0 -1px 1px #ffffff77!important;
+}
+body :is(#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt) { font-weight:650!important; cursor:pointer; }
+body :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42) :is(h2,h3), body #weldWarning43 > section h2 {
+ color:var(--info-frost-text)!important;
+ font-weight:760;
+ letter-spacing:-.022em;
+}
+body :is(#dronePanel44,#farmResult36,#ambulanceResult35,#forkliftResult34,#hotelGuest146,#tourTooltip,#networkNotice40) p,
+body #hubDialog .small, body #controlsCard :is(.controls-sub,.settingNote164) {color:var(--info-frost-secondary)!important;}
+body #dronePanel44 {
+ /* The two briefing paragraphs keep their original wording and scroll on short screens. */
+ width:min(540px, calc(100vw - 32px));
+ max-height:74dvh;
+ padding:clamp(16px, 3.3vw, 26px);
+ font-size:clamp(14px, 1.3vw, 16px);
+ line-height:1.52;
+}
+body #dronePanel44 h2 {font-size:clamp(23px, 3vw, 31px); line-height:1.16; margin:0 0 12px;}
+body #dronePanel44 p {margin:10px 0;}
+body #dronePanel44 .drone-help {font-size:13px; line-height:1.5;}
+body :is(#farmResult36,#ambulanceResult35,#forkliftResult34,#hubDialog) {box-sizing:border-box;}
+body #weldWarning43 > section {border-color:#ffe1c3!important; max-height:calc(100dvh - 40px); overflow:auto;}
+body #hubAnswer {background:#182f3dec;color:#f1f9ff;border-radius:14px;}
+body #hubAnswer a {color:#d9f4ff;}
+body :is(#controlsCard .controls-block,#hubAnswer,#hubQuestion),body #hubRouteStatus button {text-shadow:none;}
+body #controlsCard .controls-block :is(.controls-list,.settingNote164) {color:#e5f3ff!important;}
+body #controlsCard .controls-eyebrow {color:#f1fbff!important;}
+body :is(#dronePanel44,#farmResult36,#ambulanceResult35,#forkliftResult34,#hotelGuest146,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#tourTooltip,#hubDialog,#hubRouteStatus,#mriPanel42) button:not(:where(#controlsPopupClose,#hubClose,.icon-only)), body #weldWarning43 > section button {
+ background:linear-gradient(177deg,#f9feffe8,#d1e8f3b8)!important;
+ color:var(--info-frost-action-ink)!important;
+ text-shadow:none!important;
+ border:1px solid #f3fbffbf!important;
+ border-radius:18px!important;
+ box-shadow:0 2px 6px #29405229,inset 0 1px 1px #ffffffd4,inset 0 -1px 1px #496b801a!important;
+ font-family:var(--info-frost-font)!important;
+ font-weight:650!important;
+}
+body #dronePanel44 button:not([data-exit]), body #farmUnloadPrimary36, body #tourNextBtn, body #hubForm button[type=submit], body #hubFollowRoute, body #weldWarning43 > section button, body #robotOk37 {
+ background:var(--info-frost-action)!important;
+ color:var(--info-frost-action-ink)!important;
+ text-shadow:none!important;
+ border:1px solid #ffffffed!important;
+ border-radius:18px!important;
+ box-shadow:0 3px 8px #06172565,inset 0 1px 0 #fff,inset 0 -2px 0 #28566a2d!important;
+ font-family:var(--info-frost-font)!important;
+ font-weight:760!important;
+}
+body #dronePanel44 button {min-height:44px; padding:9px 14px;text-shadow:none;}
+body :is(#controlsPopupClose,#hubClose) {
+ border-radius:99px!important; background:#f4faff!important; color:var(--info-frost-action-ink)!important; text-shadow:none!important;
+ border:1px solid #d5ecf9!important; box-shadow:inset 0 1px 0 #ffffff80!important;
+}
+body :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67) button:not(:disabled):hover,body :is(#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt):not(:disabled):hover,body #weldWarning43 > section button:not(:disabled):hover { filter:brightness(1.09); }
+body :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67) button:not(:disabled):active,body :is(#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt):not(:disabled):active,body #weldWarning43 > section button:not(:disabled):active { filter:brightness(.96); }
+body :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67) :is(button,input,select):focus-visible,body :is(#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt):focus-visible,body #weldWarning43 button:focus-visible {outline:3px solid #12496b!important;outline-offset:2px;}
+body :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67) button:disabled {cursor:not-allowed;}
+/* A tight shadow follows white glyphs; no dark wash over the game view. */
+body #hotelGuest146 strong {color:#fff1c9!important;}
+body #mriPanel42 .mri-heading {color:#f2fffc!important;border-color:#d5fff066;}
+body #tourTooltip :is(#tourProgress,#tourStep) {color:var(--info-frost-secondary)!important;}
+body #dronePanel44 :is(.drone-help,p) {color:var(--info-frost-secondary)!important;}
+/* Danger colors and forced colors retain the information hierarchy. */
+body :is(#cropWarning53,#cropWarning67) {border-color:#ffe1b0!important;}
+body #robotFeedback37.fail {border-color:#ffb7a2!important;}
+body #robotFeedback37.pass {border-color:#a7f1cb!important;}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+ body.liquid-lens-ready :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67,#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt), body.liquid-lens-ready #weldWarning43 > section,
+ body :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67,#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt), body #weldWarning43 > section {
+  background:var(--info-glass-opaque)!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  border-color:#fff!important;
+  text-shadow:none!important;
+ }
+ body.liquid-lens-ready #dronePanel44 p {text-shadow:none!important;}
+}
+@media (forced-colors:active) {
+ body.liquid-lens-ready :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67,#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt), body.liquid-lens-ready #weldWarning43 > section,
+ body :is(#dronePanel44,#controlsCard,#hubDialog,#tourTooltip,#farmResult36,#ambulanceResult35,#forkliftResult34,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#networkNotice40,#hotelGuest146,#hibachiOrder145,#mriPanel42,#farmUnloadGuide36,#toast,#hubRouteStatus,#cropWarning53,#cropWarning67,#dronePrompt44,#droneRepair56,#farmPrompt36,#ambulancePrompt35,#forkliftPrompt34,#challengePrompt38,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67,#boothMedia162Prompt,#hubPrompt,#staffPrompt), body #weldWarning43 > section {
+  color:CanvasText!important;background:Canvas!important;border-color:CanvasText!important;box-shadow:none!important;text-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ body :is(#dronePanel44,#farmResult36,#ambulanceResult35,#forkliftResult34,#hotelGuest146,#robotFeedback37,#utvBreakdown56,#utvBreakdown67,#tourTooltip,#hubDialog,#hubRouteStatus,#mriPanel42) button:not(:where(#controlsPopupClose,#hubClose,.icon-only)), body #weldWarning43 > section button,body #dronePanel44 button:not([data-exit]), body #farmUnloadPrimary36, body #tourNextBtn, body #hubForm button[type=submit], body #hubFollowRoute, body #weldWarning43 > section button, body #robotOk37,body :is(#controlsPopupClose,#hubClose) {
+  color:ButtonText!important;background:ButtonFace!important;border-color:ButtonText!important;box-shadow:none!important;
+ }
+}
+@media (max-width:470px) {
+ body #controlsCard .controls-grid {grid-template-columns:1fr;gap:8px;}
+ body #dronePanel44 {max-height:calc(100dvh - 34px);}
+ body #dronePanel44 button {margin-bottom:3px;}
+}
+
+/* Whole student interface: existing surface hooks only. Never target the WebGL canvas,
+   device shell, world models, loading overlays, or administrator/editor tool panels. */
+:root {
+ --info-glass-subpane: linear-gradient(165deg,#e6f9ff13,#153e5235),#172e48a8;
+ --info-glass-key: linear-gradient(165deg,#527c978a,#142f4aa3);
+ --info-glass-key-pressed: linear-gradient(165deg,#407fabd6,#152f4af2);
+ --info-glass-hud-depth: 0 6px 24px #0817294f,inset 0 1px 1px #fffdfc,inset 0 0 0 1px #e4f8ff69,inset 0 -2px 3px #1a315035;
+}
+body :is(#missions99,#missionListCard,#reward100,#boothMedia162,#home179 .h-card,#journey166 .j-card,#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39,#robotController37,#weldPanel43,#hibachiPanel145,#hotelComputer146,#networkComputer40,#skillHud,#challengeHud41,#missionIconBtn,#controlsIconBtn,#cameraBtn,#journeyChip166,#farmReturn63,#scooter100,#rivian147,#droneControls44,#utvControls53,#utvControls67,#networkActions40,#networkCable40,#hibachiTop145,#hotelTop146,.gem-tooltip,.sector-tip) {
+ color:var(--info-frost-text)!important;
+ background:var(--info-glass-opaque)!important;
+ border:1px solid var(--info-frost-rim)!important;
+ border-radius:22px!important;
+ box-shadow:var(--info-glass-hud-depth)!important;
+ font-family:var(--info-frost-font)!important;
+}
+body :is(#skillHud,#challengeHud41,#missionIconBtn,#controlsIconBtn,#cameraBtn,#journeyChip166,#farmReturn63,#scooter100,#rivian147,#droneControls44,#utvControls53,#utvControls67,#networkActions40,#networkCable40,#hibachiTop145,#hotelTop146,.gem-tooltip,.sector-tip) {border-radius:17px!important;}
+body :is(#missionIconBtn,#controlsIconBtn) {
+ border-radius:50%!important;
+ text-shadow:var(--info-glass-halo);
+}
+body :is(#skillHud,#challengeHud41) {
+ box-sizing:border-box;
+ background:#354958;
+}
+body :is(#skillHud,#challengeHud41) :is(.gem-label,small,header strong, footer > span) {
+ color:#fff!important;
+ text-shadow:var(--info-glass-halo);
+}
+body #skillHud .gem-ring-wrap {
+ background:radial-gradient(circle,#435264a6 0%,#2534478a 74%,transparent 75%);
+ border-radius:50%;
+ overflow:hidden;
+ clip-path:circle(50%);
+ isolation:isolate;
+}
+body #skillHud :is(.gem-icon-emoji,.gem-node.full .gem-ring-fill) {filter:none!important;}
+body #skillHud .gem-ring-track{stroke:#172b4b7a;}
+body #challengeHud41 .challenge-meter svg {filter:drop-shadow(0 1px 2px #11243bdc);}
+body #missionIconBtn {width:64px;height:64px;}
+/* Keep the same clear material and white glyph as Controls and First person.
+   Diffuse the moving scene a little more here so it cannot read as an icon. */
+@media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+ body.liquid-lens-ready #missionIconBtn:not([hidden]) {
+  -webkit-backdrop-filter:blur(10px) saturate(105%)!important;
+  backdrop-filter:blur(10px) saturate(105%)!important;
+ }
+}
+body #missionIconBtn .mib-badge {
+ border:1px solid #a6d4ffdd; border-radius:999px!important; box-shadow:0 2px 8px #10294988,inset 0 1px 0 #ffffff91;
+}
+/* Keep the shortcut icons and tips, without a glass tray behind them. */
+body #sectorShortcuts {gap:8px!important;padding:5px;}
+body #sectorShortcuts > button {flex:none;box-shadow:0 3px 7px #0b204a75,inset 0 1px 0 #fff!important;}
+body :is(#sectorShortcuts .sector-tip,#skillHud .gem-tooltip) {
+ border-radius:10px!important;font-size:11px!important;
+}
+body #sectorShortcuts .sector-tip{white-space:nowrap;}
+body #cameraBtn {border-radius:999px!important;text-shadow:var(--info-glass-halo);}
+body :is(#missionIconBtn,#controlsIconBtn) > span:not(.mib-badge) {
+ filter:drop-shadow(0 1px 2px #0b1c32) drop-shadow(0 0 2px #0b1c32);
+}
+/* Leave click-to-dismiss overlays in place, but let enough scenery through to refract. */
+body :is(#controlsPopup,#missionListOverlay,#journey166,#home179 .h-veil) {background:#061a3261!important;}
+body :is(#missions99,#reward100,#boothMedia162)::backdrop {background:#091c365c!important;}
+body :is(#missions99,#missionListCard,#reward100,#boothMedia162,#home179 .h-card,#journey166 .j-card) :is(h2,h3):not(:where(.m99-print *)) {color:#fff!important;letter-spacing:-.02em;}
+body :is(#missions99,#reward100,#boothMedia162,#missionListCard,#home179 .h-card,#journey166 .j-card) :is(p,small,.h-small,.ml-sub,.mission-body,.m99-privacy,.bm-source,.j-field,.h-field,.h-keys,.h-setting b):not(:where(.m99-print *)) {
+ color:#f4faff!important;
+}
+body :is(#missionListCard,#missions99,.controls-block) :is(.ml-eyebrow,.controls-block-heading) {color:#e7f9ff!important;}
+body #missionListCard .mission-row.done .mission-title{color:#abffce!important;}
+body #missions99 .m99-status {color:#bdffd6!important;}
+body #missions99 .m99-error {color:#ffd0cb!important;}
+body #journey166 .j-warn{color:#ffe5a0!important;}
+body #home179 .h-card .h-eyebrow {color:#ffe2eb!important;}
+body #home179 .h-card .h-link,body #journey166 .j-link {color:#e9f9ff!important;}
+body #home179 .h-card .h-error {color:#ffd0cb!important;}
+body #home179 .h-card .h-setting {border-bottom-color:#def5fb4d!important;}
+body #home179 .h-card :is(.h-field input,.h-setting .h-seg,.h-code,.h-keys kbd,.h-who-is) {text-shadow:none!important;}
+body #missions99 .m99-head {
+ background:#17334bbd!important;
+ border-bottom:1px solid #d6f2ff66!important;
+}
+body #missions99 :is(.m99-row,.m99-booth) {border-bottom-color:#d3eeff4d!important;}
+body #missions99 :is(input,textarea,select) {
+ border-radius:12px!important;
+ text-shadow:none!important;
+}
+body #missions99 .m99-logos label {background:#162e4570;border-radius:12px!important;}
+body #reward100 > svg {color:#b5ffdb!important;filter:drop-shadow(0 1px 2px #153446);}
+body #boothMedia162 .bm-frame {border-radius:14px!important;}
+/* One lens per surface: inset reading cells and controls carry the same finish
+   without stacking extra compositor filters over the moving world. */
+body :is(#controlsCard .controls-block,#hubAnswer) {
+ background:var(--info-glass-subpane)!important;
+ border:1px solid #e8f9ff7c!important;
+ border-radius:15px!important;
+ box-shadow:inset 0 1px 1px #e0f7ff6b!important;
+}
+body #controlsCard :is(.key,.setting164) {
+ color:#fff!important;
+ background:#233b56!important;
+ border-color:#b5d8fa92!important;
+}
+body :is(#missions99 button,#reward100 button,#boothMedia162 .bm-actions :is(a,button),#missionListClose,#challengeHud41 button,#journey166 .j-btn,#farmPanel36 button,#ambulancePanel35 button,#forkliftPanel34 button,#cranePanel39 button,#robotController37 button,#weldPanel43 button,#hibachiPanel145 button,#hotelComputer146 button,#networkComputer40 button,#scooter100 button,#rivian147 button,#droneControls44 button,#utvControls53 button,#utvControls67 button,#networkActions40 button,#hibachiTop145 button,#hotelTop146 button) {
+ background:var(--info-glass-key)!important;
+ color:#fff!important;
+ border:1px solid #e8f7ffb4!important;
+ border-radius:11px!important;
+ box-shadow:inset 0 1px 1px #e6f9ffba,0 2px 5px #09243542!important;
+ font-family:var(--info-frost-font)!important;
+ text-shadow:0 1px 1px #0a1b31,0 0 2px #0a1b31;
+}
+body :is(#missions99 button,#reward100 button,#boothMedia162 .bm-actions :is(a,button),#missionListClose,#challengeHud41 button,#journey166 .j-btn,#farmPanel36 button,#ambulancePanel35 button,#forkliftPanel34 button,#cranePanel39 button,#robotController37 button,#weldPanel43 button,#hibachiPanel145 button,#hotelComputer146 button,#networkComputer40 button,#scooter100 button,#rivian147 button,#droneControls44 button,#utvControls53 button,#utvControls67 button,#networkActions40 button,#hibachiTop145 button,#hotelTop146 button):enabled:hover {filter:brightness(1.13);}
+body :is(#missions99 button,#reward100 button,#boothMedia162 .bm-actions :is(a,button),#missionListClose,#challengeHud41 button,#journey166 .j-btn,#farmPanel36 button,#ambulancePanel35 button,#forkliftPanel34 button,#cranePanel39 button,#robotController37 button,#weldPanel43 button,#hibachiPanel145 button,#hotelComputer146 button,#networkComputer40 button,#scooter100 button,#rivian147 button,#droneControls44 button,#utvControls53 button,#utvControls67 button,#networkActions40 button,#hibachiTop145 button,#hotelTop146 button):is(:active,[aria-pressed="true"],[aria-expanded="true"]) {
+ background:var(--info-glass-key-pressed)!important;
+ border-color:#e4f7ffff!important;
+}
+body :is(#missions99 .m99-primary,#reward100 button:first-child,#boothMedia162 .bm-actions .bm-primary,#journey166 .j-btn.primary) {
+ background:var(--info-frost-action)!important;
+ color:var(--info-frost-action-ink)!important;
+ text-shadow:none!important;
+ border-radius:14px!important;
+}
+body :is(#challengeHud41 button,#missionListClose) {border-radius:50%!important;}
+body :is(#missions99 button,#reward100 button,#boothMedia162 .bm-actions :is(a,button),#missionListClose,#challengeHud41 button,#journey166 .j-btn,#farmPanel36 button,#ambulancePanel35 button,#forkliftPanel34 button,#cranePanel39 button,#robotController37 button,#weldPanel43 button,#hibachiPanel145 button,#hotelComputer146 button,#networkComputer40 button,#scooter100 button,#rivian147 button,#droneControls44 button,#utvControls53 button,#utvControls67 button,#networkActions40 button,#hibachiTop145 button,#hotelTop146 button,#missionIconBtn,#controlsIconBtn,#cameraBtn,#journeyChip166,#farmReturn63,#challengePrompt38):focus-visible {
+ outline:2px solid #fff!important;outline-offset:3px;
+}
+body :is(#droneMap44,#farmMap36,#ambulanceMap35,#hubMap) {
+ border-color:#c6edffbe!important;
+ border-radius:11px!important;
+ box-shadow:0 4px 15px #101f385e,inset 0 1px 1px #fff9!important;
+}
+body #challengePrompt38 {max-width:calc(100vw - 24px);white-space:normal!important;}
+body #robotController37 :is(p,.eyebrow),body #hotelTop146 :is(strong,span),body #hibachiTop145 :is(strong,span) {color:#fff!important;}
+/* The exposed challenge drawer’s layout is owned by challenge-hud; only its material is overridden. */
+body.challenge-controls41[data-challenge41] :is(#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39):not([hidden]) {
+ background:var(--info-glass-opaque)!important;
+ border-radius:21px!important;
+}
+@supports (backdrop-filter:url("#mcqGlassBend")) {
+ body.liquid-lens-ready :is(#missions99,#missionListCard,#reward100,#boothMedia162,#home179 .h-card,#journey166 .j-card,#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39,#robotController37,#weldPanel43,#hibachiPanel145,#hotelComputer146,#networkComputer40), body.liquid-lens-ready.challenge-controls41[data-challenge41] :is(#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39):not([hidden]) {
+  background:var(--info-lens-surface)!important;
+  backdrop-filter:url("#mcqGlassBend") blur(2px) saturate(105%)!important;
+  text-shadow:var(--info-glass-halo);
+ }
+ body.liquid-lens-ready :is(#skillHud,#challengeHud41,#missionIconBtn,#controlsIconBtn,#cameraBtn,#journeyChip166,#farmReturn63,#scooter100,#rivian147,#droneControls44,#utvControls53,#utvControls67,#networkActions40,#networkCable40,#hibachiTop145,#hotelTop146,.gem-tooltip,.sector-tip) {
+  background:var(--info-lens-surface)!important;
+  backdrop-filter:url("#mcqGlassBendCompact") blur(2px) saturate(105%)!important;
+  text-shadow:var(--info-glass-halo);
+ }
+}
+@media (max-width:760px) {
+ body #skillHud {top:76px;max-width:calc(100vw - 24px);padding:6px 8px;}
+ body #skillHudRows{gap:clamp(1px,1.1vw,6px);}
+ body #skillHud .gem-node{width:clamp(30px,9.2vw,55px);height:auto;}
+ body #skillHud .gem-ring-wrap{width:clamp(28px,8.4vw,49px);height:clamp(28px,8.4vw,49px);}
+ body #skillHud .gem-icon-emoji svg{width:clamp(14px,4.3vw,24px);height:clamp(14px,4.3vw,24px);}
+ body #skillHud .gem-label{font-size:11px;margin-top:1px;}
+ body #missionIconBtn{width:58px;height:58px;right:14px;}
+ body #sectorShortcuts{gap:4px!important;max-width:calc(100vw - 20px);padding:4px;}
+ body #sectorShortcuts > button{width:clamp(31px,10vw,48px)!important;height:clamp(31px,10vw,48px)!important;}
+ body #challengeHud41 {max-width:calc(100vw - 24px);}
+ body #challengeHud41 .challenge-meter svg{width:clamp(29px,10vw,45px);height:clamp(29px,10vw,45px);}
+ body #challengeHud41 .challenge-meter small{font-size:clamp(8px,2.35vw,10px);}
+ body #missions99 .m99-head {padding:10px 12px;}
+ body #missions99 .m99-content {padding:8px 13px 18px;}
+ body #missions99 .m99-row {gap:8px;}
+ body #missions99 .m99-head h2 {font-size:clamp(16px,4.6vw,21px);}
+ body #missions99 .m99-row > button {font-size:12px;min-height:36px;padding:6px 8px;}
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
+ body :is(#missions99,#missionListCard,#reward100,#boothMedia162,#home179 .h-card,#journey166 .j-card,#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39,#robotController37,#weldPanel43,#hibachiPanel145,#hotelComputer146,#networkComputer40,#skillHud,#challengeHud41,#missionIconBtn,#controlsIconBtn,#cameraBtn,#journeyChip166,#farmReturn63,#scooter100,#rivian147,#droneControls44,#utvControls53,#utvControls67,#networkActions40,#networkCable40,#hibachiTop145,#hotelTop146,.gem-tooltip,.sector-tip),body.liquid-lens-ready :is(#missions99,#missionListCard,#reward100,#boothMedia162,#home179 .h-card,#journey166 .j-card,#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39,#robotController37,#weldPanel43,#hibachiPanel145,#hotelComputer146,#networkComputer40,#skillHud,#challengeHud41,#missionIconBtn,#controlsIconBtn,#cameraBtn,#journeyChip166,#farmReturn63,#scooter100,#rivian147,#droneControls44,#utvControls53,#utvControls67,#networkActions40,#networkCable40,#hibachiTop145,#hotelTop146,.gem-tooltip,.sector-tip),body.liquid-lens-ready.challenge-controls41[data-challenge41] :is(#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39):not([hidden]) {
+  background:var(--info-glass-opaque)!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  text-shadow:none!important;
+ }
+}
+@media (forced-colors:active) {
+ body :is(#missions99,#missionListCard,#reward100,#boothMedia162,#home179 .h-card,#journey166 .j-card,#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39,#robotController37,#weldPanel43,#hibachiPanel145,#hotelComputer146,#networkComputer40,#skillHud,#challengeHud41,#missionIconBtn,#controlsIconBtn,#cameraBtn,#journeyChip166,#farmReturn63,#scooter100,#rivian147,#droneControls44,#utvControls53,#utvControls67,#networkActions40,#networkCable40,#hibachiTop145,#hotelTop146,.gem-tooltip,.sector-tip),body.liquid-lens-ready :is(#missions99,#missionListCard,#reward100,#boothMedia162,#home179 .h-card,#journey166 .j-card,#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39,#robotController37,#weldPanel43,#hibachiPanel145,#hotelComputer146,#networkComputer40,#skillHud,#challengeHud41,#missionIconBtn,#controlsIconBtn,#cameraBtn,#journeyChip166,#farmReturn63,#scooter100,#rivian147,#droneControls44,#utvControls53,#utvControls67,#networkActions40,#networkCable40,#hibachiTop145,#hotelTop146,.gem-tooltip,.sector-tip),body.liquid-lens-ready.challenge-controls41[data-challenge41] :is(#farmPanel36,#ambulancePanel35,#forkliftPanel34,#cranePanel39):not([hidden]) {
+  color:CanvasText!important;background:Canvas!important;border-color:CanvasText!important;box-shadow:none!important;
+ }
+ body :is(#missions99 button,#reward100 button,#boothMedia162 .bm-actions :is(a,button),#missionListClose,#challengeHud41 button,#journey166 .j-btn,#farmPanel36 button,#ambulancePanel35 button,#forkliftPanel34 button,#cranePanel39 button,#robotController37 button,#weldPanel43 button,#hibachiPanel145 button,#hotelComputer146 button,#networkComputer40 button,#scooter100 button,#rivian147 button,#droneControls44 button,#utvControls53 button,#utvControls67 button,#networkActions40 button,#hibachiTop145 button,#hotelTop146 button) {color:ButtonText!important;background:ButtonFace!important;border-color:ButtonText!important;box-shadow:none!important;text-shadow:none!important;}
+}
+
+/* Inset form and save-code fields catch the glass light while preserving legibility,
+   editing, browser autofill, validation, and high-contrast outlines. */
+body :is(#missions99,#journey166,#home179 .h-card) :is(textarea,input:not([type=radio]):not([type=checkbox]),select) {
+ background:linear-gradient(172deg,#f4fcfff5,#dbeef7e5)!important;
+ color:#10283c!important;
+ border:1px solid #effaffed!important;
+ border-radius:12px!important;
+ box-shadow:0 2px 6px #071a2e54,inset 0 1px 1px #fffce8!important;
+ text-shadow:none!important;
+}
+body :is(#missions99,#journey166,#home179 .h-card) :is(textarea,input,select):focus-visible {
+ outline:2px solid #eefaff!important;
+ outline-offset:3px!important;
+}
+body :is(#journey166 .j-code,#home179 .h-card .h-code) {
+ background:var(--info-glass-subpane)!important;
+ color:#fff!important;
+ border:1px solid #dff6ffe0!important;
+ border-radius:13px!important;
+ box-shadow:inset 0 1px 2px #e7faff9c,0 2px 9px #11243758!important;
+ text-shadow:0 1px 2px #102842!important;
+}
+body #journey166 .j-warn {
+ color:#fff2c8!important;
+ background:#6d430d83;
+ border-left:3px solid #ffe2a2;
+ border-radius:8px;
+ padding:8px 9px;
+}
+body #home179 .h-card .h-btn:not(.primary) {
+ background:var(--info-glass-key)!important;color:#f3fbff!important;border-color:#e4f7ffd1!important;
+ box-shadow:inset 0 1px 1px #e8f9ffbc,0 2px 7px #0b1c375b!important;
+}
+body #home179 .h-card .h-btn.primary {
+ box-shadow:inset 0 1px 1px #ffd9ded4,0 3px 10px #561c375f!important;
+}
+body #home179 .h-card .h-setting small {color:#eff8ff!important;}
+body #home179 .h-card .h-eyebrow,body #journey166 .j-eyebrow {text-shadow:var(--info-glass-halo);}
+body #skillHud .gem-tooltip {max-width:min(180px,45vw);}
+body #staffPrompt {max-width:calc(100vw - 24px);}
+@media (forced-colors:active) {
+ body :is(#missions99,#journey166,#home179 .h-card) :is(textarea,input,select),body :is(#journey166 .j-code,#home179 .h-card .h-code) {
+  color:CanvasText!important;background:Canvas!important;border-color:CanvasText!important;box-shadow:none!important;text-shadow:none!important;
+ }
+ body #journey166 .j-warn {color:CanvasText!important;background:Canvas!important;border-color:CanvasText!important;}
+}
+/* The centred progress strip has its own entrance translation; edge launchers
+   fade in place so the bottom-left control never slides off the viewport. */
+@keyframes liquidControlFadeIn {from {opacity:0} to {opacity:1}}
+body :is(#missionIconBtn,#controlsIconBtn).visible {
+ border-radius:50%!important;
+ animation:liquidControlFadeIn .32s ease;
+}
+body #cameraBtn:not([hidden]) {border-radius:999px!important;}
+@media (prefers-reduced-motion:reduce) {
+ body :is(#skillHud,#missionIconBtn,#controlsIconBtn).visible {animation:none!important;}
+}
+@media (max-width:760px) {
+ body #sectorShortcuts:not([hidden]) {bottom:85px!important;}
+ body #cameraBtn {bottom:16px!important;left:86px!important;transform:none!important;}
+ body #journeyChip166 {top:142px!important;left:12px!important;}
+ body :is(#challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt) {bottom:145px!important;}
+}
+
+/* IT server room diagnostics: the status card stays a notice; the test console
+   keeps its existing log and controls. Do not cover the in-world Ethernet port. */
+body :is(#networkNotice40,#networkComputer40,#networkActions40) {
+ --network-rim:#e9faffed;
+ color:#fff!important;
+ font-size:13px;
+ font-weight:620;
+ text-shadow:var(--info-glass-halo);
+}
+body #networkNotice40 {
+ --network-status:#ffba9b;
+ border-color:var(--network-rim)!important;
+ box-shadow:var(--info-frost-depth),inset 3px 0 0 var(--network-status)!important;
+ padding:12px 16px 13px;
+}
+body #networkNotice40[data-complete="true"] {--network-status:#a8f9c3;}
+body #networkNotice40 strong,body #networkComputer40 h3 {
+ color:#fff!important;
+ font-size:17px;
+ font-weight:760;
+ letter-spacing:.005em;
+}
+body #networkNotice40 strong::before {
+ content:"";
+ display:inline-block;
+ width:.55em;
+ height:.55em;
+ border-radius:50%;
+ margin-right:.55em;
+ background:var(--network-status);
+ box-shadow:0 0 8px var(--network-status),0 1px 2px #0a152a;
+ vertical-align:.07em;
+}
+body #networkNotice40 [data-message] {font-weight:620;}
+body #networkComputer40 {
+ width:min(326px,calc(100vw - 28px));
+ max-height:calc(100dvh - 360px);
+ padding:15px;
+}
+body #networkComputer40 h3 {margin-bottom:3px;}
+body #networkComputer40 [data-log] {
+ margin:4px 0 12px;
+ padding:9px 10px;
+ color:#f3fbff;
+ background:linear-gradient(165deg,#172e48ab,#1b405578);
+ border:1px solid #dcf5ff83;
+ border-radius:12px;
+ box-shadow:inset 0 1px 1px #dcf5ff48;
+ font-size:12px;
+ font-weight:600;
+ scrollbar-color:#b9d9ea #102c46;
+}
+body #networkComputer40 .network-computer-buttons {gap:8px;}
+body #networkComputer40 .network-computer-buttons button,
+body #networkActions40 button:is([data-view],[data-door]) {
+ padding:7px 12px;
+ min-height:39px;
+ border-radius:18px!important;
+}
+body #networkComputer40 [data-test]:enabled {
+ flex:1 1 auto;
+ background:var(--info-frost-action)!important;
+ color:var(--info-frost-action-ink)!important;
+ text-shadow:none!important;
+ font-weight:760!important;
+}
+body #networkComputer40 [data-test]:disabled {cursor:not-allowed;}
+body #networkCable40,body.liquid-lens-ready #networkCable40 {
+ background:transparent!important;
+ border-color:transparent!important;
+ border-radius:50%!important;
+ box-shadow:none!important;
+ backdrop-filter:none!important;
+}
+body #networkCable40:is(:hover,:focus-visible) {
+ background:#ffd16d35!important;
+ border-color:#fff3cc!important;
+ box-shadow:0 0 8px #ffca67ba!important;
+}
+@media (max-width:600px) {
+ body #networkNotice40 {top:133px;}
+ body #networkComputer40 {
+  top:auto;
+  bottom:245px;
+  max-height:min(240px,calc(100dvh - 455px));
+ }
+ /* The shared challenge HUD anchors desktop diagnostics at 174px. */
+ body[data-challenge41] #networkComputer40:not([hidden]) {top:auto!important;}
+ body #networkActions40 {bottom:151px;}
+ body #networkActions40:has([data-door]:not([hidden])) {bottom:138px;}
+}
+@media (max-width:600px) and (max-height:600px) {
+ body #networkNotice40 {top:109px;}
+ body #networkComputer40 {bottom:195px;max-height:calc(100dvh - 378px);}
+ body #networkActions40,body #networkActions40:has([data-door]:not([hidden])) {bottom:103px;}
+}
+@media (forced-colors:active) {
+ body #networkNotice40,body #networkComputer40 [data-log] {
+  color:CanvasText!important;background:Canvas!important;border-color:CanvasText!important;
+  box-shadow:none!important;text-shadow:none!important;
+ }
+ body :is(#networkNotice40 strong,#networkComputer40 h3) {color:CanvasText!important;}
+ body #networkNotice40 strong::before {display:none;}
+ body #networkComputer40 [data-test]:enabled {
+  color:ButtonText!important;background:ButtonFace!important;
+ }
+ body #networkCable40:focus-visible {outline:2px solid Highlight!important;outline-offset:2px;}
+}
+
+/* Challenge progress is a blue status surface, not another refractive popup.
+   Keep its rings, buttons and layout while giving white labels a steady backdrop. */
+@media (forced-colors:none) {
+ body :is(#challengeHud41,#hibachiTop145,#hotelTop146),
+ body.liquid-lens-ready :is(#challengeHud41,#hibachiTop145,#hotelTop146) {
+  background:linear-gradient(155deg,#356597,#24486f 62%,#1e3754)!important;
+  border-color:#9ec9f6b8!important;
+  box-shadow:0 6px 18px #0b1c3860,inset 0 1px 0 #cce9ff65!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+ }
+}
+
+/* Missions only: the reference uses a charcoal scrim, pearl-gray material,
+   white foreground, industry colors, and green for the Open interaction. */
+body :is(#missions99,#missionListCard) :is(.m99-content p,.m99-content small,.m99-content .m99-booth > span,.ml-sub,.mission-body):not(:where(.m99-status,.m99-error,.m99-print *)) {
+ color:#fff!important;
+ font-weight:640;
+ line-height:1.46;
+ text-shadow:0 1px 2px #232426,0 0 5px #262628a8;
+}
+body #missions99 .m99-content .m99-status {color:#d9f8d9!important;}
+body #missions99 .m99-content .m99-error {color:#ffd8d8!important;}
+body #missions99 .m99-content .m99-count {font-size:13px;}
+body #missions99 .m99-content .m99-gem {
+ opacity:1;
+ color:#fff;
+ background:var(--gem);
+ background:linear-gradient(150deg,#ffffff26,transparent 40%,#12131c30),var(--gem);
+}
+body #missions99 .m99-content .m99-gem > svg {
+ width:25px;
+ height:25px;
+ stroke-width:2.4;
+ filter:drop-shadow(0 1px 1px #14151b73);
+}
+@media (forced-colors:none) {
+ body :is(#missions99,#missionListCard):not([hidden]),
+ body.liquid-lens-ready :is(#missions99,#missionListCard):not([hidden]) {
+  background:linear-gradient(160deg,#656974,#585860 58%,#4c4845)!important;
+  border-color:#ffffff38!important;
+  box-shadow:0 18px 46px #0a0a0bc4,inset 0 1px 0 #ffffff32!important;
+  scrollbar-color:#a3a7c2 #55565d;
+ }
+ body #missions99::backdrop,body #missionListOverlay {
+  background:linear-gradient(175deg,#22252ef0,#171719db 55%,#0e0d09f2)!important;
+ }
+ body #missions99 .m99-head {
+  background:linear-gradient(165deg,#656974,#555660)!important;
+  border-bottom-color:#ffffff22!important;
+ }
+ body #missions99 :is(.m99-row,.m99-booth) {border-bottom-color:#ffffff28!important;}
+ body :is(#missions99,#missionListCard) button:not(:disabled),body #missionListClose:not(:disabled) {
+  background:linear-gradient(155deg,#3b3d46,#26272c)!important;
+  color:#fff!important;
+  text-shadow:none!important;
+  border-color:#ffffff35!important;
+  border-radius:18px!important;
+  box-shadow:inset 0 1px 0 #ffffff29!important;
+ }
+ body :is(#missions99,#missionListCard) button:disabled {
+  background:#55565b!important;
+  color:#e4e4e8!important;
+  border-color:#ffffff20!important;
+  text-shadow:none!important;
+ }
+ body #missions99 .m99-content :is(input:not([type=radio]),textarea,select) {
+  background:#34353c!important;
+  color:#fff!important;
+  border-color:#a3a7c2!important;
+ }
+ body #missions99 :is(input,textarea)::placeholder {color:#d2d3db!important;}
+ body #missions99 .m99-row progress {
+  --mission-track:#484952;
+  --mission-track:color-mix(in srgb,var(--gem) 28%,#363740);
+  appearance:none;
+  border:0;
+  border-radius:999px;
+  background:var(--mission-track);
+  color:var(--gem);
+ }
+ body #missions99 .m99-row progress::-moz-progress-bar {background:var(--gem);border-radius:999px;}
+ body #missions99 .m99-row progress::-webkit-progress-bar {
+  background:var(--mission-track);
+  border-radius:999px;
+  box-shadow:inset 0 0 0 1px #ffffff55;
+ }
+ body #missions99 .m99-row progress::-webkit-progress-value {
+  background:linear-gradient(180deg,#ffffff47,transparent 68%),var(--gem);
+  border-radius:999px;
+ }
+ body #missions99 .m99-open-review:enabled:is(:hover,:focus-visible),
+ body #missions99[data-view="booth"] .m99-close:enabled:is(:hover,:focus-visible) {
+  background:linear-gradient(172deg,#82d983 0%,#76d577 48%,#65c26a 100%)!important;
+  color:#13341a!important;
+  border-color:#a5e4a3!important;
+  box-shadow:0 3px 10px #27582a66,inset 0 1px 1px #dcffdb5c,
+   inset 0 -2px 3px #397d3e6e!important;
+  filter:none;
+ }
+}
+@supports (backdrop-filter:url("#mcqGlassBend")) {
+ @media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+  body.liquid-lens-ready #missions99 .m99-open-review:enabled:is(:hover,:focus-visible),
+  body.liquid-lens-ready #missions99[data-view="booth"] .m99-close:enabled:is(:hover,:focus-visible) {
+   background:linear-gradient(172deg,#82d983e8 0%,#76d577 48%,#65c26aed 100%)!important;
+   -webkit-backdrop-filter:url("#mcqGlassBendCompact") blur(3px)!important;
+   backdrop-filter:url("#mcqGlassBendCompact") blur(3px)!important;
+  }
+  body.liquid-lens-ready :is(#missions99,#missionListCard):not([hidden]) {
+   background:linear-gradient(156deg,#656974ec 0%,#5d5e66ee 44%,#4c4845e9 100%)!important;
+   -webkit-backdrop-filter:url("#mcqGlassBend") blur(14px) saturate(30%)!important;
+   backdrop-filter:url("#mcqGlassBend") blur(14px) saturate(30%)!important;
+  }
+ }
+}
+@media (forced-colors:active) {
+ body :is(#missions99,#missionListCard) :is(.m99-content p,.m99-content small,.m99-content .m99-booth > span,.ml-sub,.mission-body):not(:where(.m99-status,.m99-error,.m99-print *)) {
+  color:CanvasText!important;
+  text-shadow:none;
+ }
+ body #missions99 .m99-content .m99-gem {
+  color:CanvasText;
+  background:Canvas;
+ }
+ body #missions99 .m99-content .m99-gem > svg {filter:none;}
+}
+
+
+/* The student employer form keeps its regular gray controls until hovered.
+   A native dialog supplies modal focus; game copy replaces the browser bubble. */
+body #employerAnswerAlert99 {
+ width:min(360px,calc(100vw - 32px));
+ max-height:calc(100dvh - 34px);
+ margin:auto;
+ padding:24px 22px 18px;
+ border:1px solid #fff;
+ border-radius:28px;
+ background:linear-gradient(155deg,#fff,#f7f8fb);
+ color:#17181b;
+ box-shadow:0 22px 66px #10142670,inset 0 1px #fff;
+ text-align:center;
+ font-family:var(--info-frost-font);
+}
+body #employerAnswerAlert99::backdrop {background:#12151b79;}
+body #employerAnswerAlert99 h2 {margin:0;font-size:20px;font-weight:720;letter-spacing:-.02em;}
+body #employerAnswerAlert99 p {margin:9px 0 20px;color:#44454d;font-size:15px;line-height:1.42;}
+body #employerAnswerAlert99 button {
+ width:100%;min-height:44px;border:0;border-radius:999px;
+ background:#006fd2;color:#fff;font-size:15px;font-weight:670;
+}
+body #employerAnswerAlert99 button:hover {background:#0063bd;}
+body #employerAnswerAlert99 button:focus-visible {outline:2px solid #0063bd;outline-offset:3px;}
+body #missions99[data-view="booth"] [aria-invalid="true"] {outline:2px solid #88c4ff;outline-offset:3px;}
+@media (forced-colors:none) {
+ body #missions99[data-view="booth"] .m99-back:enabled:is(:hover,:focus-visible) {
+  background:linear-gradient(172deg,#1595fa,#0088f4 53%,#0079dc)!important;
+  color:#fff!important;
+  border-color:#82c7ff!important;
+  box-shadow:0 3px 10px #07467866,inset 0 1px 1px #b6e3ff84,inset 0 -2px 3px #13558a73!important;
+  filter:none;
+ }
+}
+
+
+/* Student proximity only. Keep the highlight small so the iPhone-blue tint
+   reads as glass without a white flare over the action label. */
+body :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ) {
+ color:#fff!important;
+ background:#0068c5!important;
+ border:1px solid #74c3ff!important;
+ border-radius:17px!important;
+ box-shadow:0 5px 14px #04356364,inset 0 1px 0 #9dd6ffa1,inset 0 -2px 2px #00427880!important;
+ font-family:var(--info-frost-font)!important;
+ font-weight:700!important;
+ text-shadow:0 1px 2px #003564d9!important;
+}
+body :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ):focus-visible {
+ outline:2px solid #f2fbff!important;
+ outline-offset:2px;
+}
+body :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ):disabled {
+ background:#365978!important;
+ border-color:#769dbd!important;
+ color:#e6f1f9!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+@supports (backdrop-filter:url("#mcqGlassBendCompact")) {
+ @media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+  body.liquid-lens-ready :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ):not(:disabled) {
+   background:linear-gradient(166deg,#1498f9e8 0%,#0088f4e8 13%,#006bcaf5 44%,#0063b9f5 82%,#037cdbe8 100%)!important;
+   -webkit-backdrop-filter:url("#mcqGlassBendCompact") blur(2px) saturate(105%)!important;
+   backdrop-filter:url("#mcqGlassBendCompact") blur(2px) saturate(105%)!important;
+  }
+ }
+}
+/* The unmounted ride is a single icon; the driving meter/control tray is not
+   a proximity prompt. Keep the clear area behind that icon unpainted. */
+body #scooter100:has(>button[data-ride]:not([hidden])),
+body.liquid-lens-ready #scooter100:has(>button[data-ride]:not([hidden])) {
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+ body :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ),body.liquid-lens-ready :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ) {
+  background:#0056a7!important;
+  border-color:#b1dbff!important;
+  box-shadow:none!important;
+  color:#fff!important;
+  text-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+ }
+}
+@media (forced-colors:active) {
+ body :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ),body.liquid-lens-ready :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ) {
+  color:ButtonText!important;
+  background:ButtonFace!important;
+  border-color:ButtonText!important;
+  box-shadow:none!important;
+  text-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+ }
+ body :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ):focus-visible {outline-color:Highlight!important;}
+ body :is(
+  #challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,
+  #dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadPrimary36,
+  #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,
+  #weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,
+  #rivianPrompt147,#utvPrompt53,#utvPrompt67,
+  #networkActions40 > button[data-door],#scooter100 > button[data-ride]
+ ):disabled {
+  color:GrayText!important;
+  background:ButtonFace!important;
+  border-color:GrayText!important;
+ }
+}
+
+/* Booth walk-ups share a short verb and a distinct, accessible keycap.
+   Booth identity/content belongs in the panel, not the action button. */
+body :is(#staffPrompt,#boothMedia162Prompt)[data-booth-prompt]:not([hidden]) {
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ width:max-content;
+ min-height:44px;
+ padding:8px 15px!important;
+ gap:8px;
+ white-space:nowrap;
+}
+body :is(#staffPrompt,#boothMedia162Prompt)[data-booth-prompt] > kbd {
+ display:inline-grid;
+ place-items:center;
+ min-width:23px;
+ height:23px;
+ border:1px solid #ffffffa6;
+ border-radius:6px;
+ background:#002c6338;
+ color:inherit;
+ font:700 12px/1 var(--info-frost-font);
+ text-shadow:none;
+}
+@media (forced-colors:active) {
+ body :is(#staffPrompt,#boothMedia162Prompt)[data-booth-prompt] > kbd {
+  border-color:ButtonText;
+  background:ButtonFace;
+  color:ButtonText;
+ }
+}
+
+/* Mission unavailable while a challenge is open. */
+body #missionBlocked99 {
+ width:min(390px,calc(100vw - 32px));
+ max-height:calc(100dvh - 32px);
+ margin:auto;
+ padding:24px 24px 19px;
+ overflow:auto;
+ border:1px solid #fff;
+ border-radius:27px;
+ background:#f7f8fa;
+ color:#191b20;
+ box-shadow:0 24px 64px #111b355e,inset 0 1px 0 #fff;
+ text-align:center;
+ font-family:var(--info-frost-font);
+}
+body #missionBlocked99::backdrop {background:#17213663;}
+body #missionBlocked99 h2 {margin:0;font-size:clamp(17px,4.6vw,21px);line-height:1.24;font-weight:730;letter-spacing:-.02em;}
+body #missionBlocked99 p {margin:10px 0 20px;color:#4b505c;font-size:14px;line-height:1.47;}
+body #missionBlocked99 button {
+ min-height:44px;width:100%;border:1px solid transparent;border-radius:999px;
+ background:#0068d2;color:#fff;font-weight:690;font-size:15px;
+}
+body #missionBlocked99 button:hover {background:#0058ba;}
+body #missionBlocked99 button:focus-visible {outline:2px solid #155ba6;outline-offset:3px;}
+@media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+ body #missionBlocked99 {
+  background:linear-gradient(160deg,#fffffff2,#f4f6fbeb);
+  -webkit-backdrop-filter:blur(16px) saturate(125%);
+  backdrop-filter:blur(16px) saturate(125%);
+ }
+ body #missionBlocked99::backdrop {backdrop-filter:blur(3px);}
+}
+@media (forced-colors:active) {
+ body #missionBlocked99 {color:CanvasText;background:Canvas;border-color:CanvasText;box-shadow:none;}
+ body #missionBlocked99 p {color:CanvasText;}
+ body #missionBlocked99 button {color:ButtonText;background:ButtonFace;border-color:ButtonText;}
+ body #missionBlocked99 button:focus-visible {outline-color:Highlight;}
+}
+body #toast {overflow-wrap:anywhere;}
+/* A very short window may have no free slot; keep the live-region notice
+   available to assistive tech without drawing it over the controls. */
+body #toast.toast-no-space {clip-path:inset(50%);}
+
+/* On small farm screens the status card and Mission button share the top row.
+   Reserve a right-hand lane for the whole launcher, including its badge. */
+@media (max-width:690px) {
+ body:is([data-challenge41="drone"],.farm-challenge-minimal[data-challenge41="utv"]):not([data-challenge-complete41]) #challengeHud41 {
+  left:12px;
+  width:min(520px,calc(100vw - 94px));
+  transform:none;
+ }
+}

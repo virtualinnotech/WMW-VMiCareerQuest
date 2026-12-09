@@ -30,7 +30,7 @@ export function create(saved){
   if(step.kind==='instruction')return {ok:false};
   if(s.selected!==step.part)return wrong('Choose the part or tool for this step first.');
   if(target!==step.target)return wrong('Look for the green '+step.target+' point.');
-  if(step.orientation!=null&&s.orientation!==0)return wrong('Turn the part until the markers match. Do not force it.');
+  if(step.orientation!=null&&s.orientation!==0)return {ok:false,reason:'orientation',text:'Use Rotate until the markers match, then try the green point again.'};
   if(step.kind==='fasten'){
    if(!Number.isInteger(index)||index<0||index>=step.count||s.fasteners.includes(index))return {ok:false,text:'Already done. Choose another green point.'};
    s.fasteners.push(index);if(s.fasteners.length<step.count)return {ok:true,text:`${step.count-s.fasteners.length} points left.`,partial:true};
