@@ -659,9 +659,24 @@ function renderAvatar(){if(window.AnimatedCharacters?.hasPlayer())return;if(stat
  }
 }
 let walkingTicks132=0,walkingPrevious132=null,walkingCurrent132=null;
+const WALK_CAMERA_PITCH=.10;
+const WALK_CAMERA_REDUCED_MOTION=window.matchMedia('(prefers-reduced-motion: reduce)');
+let walkCameraReturning=false;
+function recenterWalkCamera(dt){
+ // Give manual look priority until the captured pointer is released.
+ if(!walkCameraReturning||pointer||!dt)return;
+ const yaw=Math.atan2(Math.sin(state.orbitYaw),Math.cos(state.orbitYaw));
+ // A quick initial turn that progressively slows as the camera lines up.
+ const ease=WALK_CAMERA_REDUCED_MOTION.matches?0:Math.exp(-9*dt);
+ const offset=yaw*ease, pitchOffset=(state.pitch-WALK_CAMERA_PITCH)*ease;
+ state.orbitYaw=Math.abs(offset)<.008?0:offset;
+ state.pitch=Math.abs(pitchOffset)<.005?WALK_CAMERA_PITCH:WALK_CAMERA_PITCH+pitchOffset;
+ walkCameraReturning=state.orbitYaw!==0||state.pitch!==WALK_CAMERA_PITCH;
+}
 function advanceFramePlayer132(dt,input){
  const tick=walkingTicks132,before={position:[...player.position],yaw:player.yaw};
  advancePlayer(dt,input);
+ if(walkingTicks132===tick)walkCameraReturning=false;
  // Mounted controllers bypass advancePlayer; leave their own presentation alone.
  if(walkingTicks132!==tick&&Math.hypot(...player.position.map((p,i)=>p-before.position[i]))<.5){
   walkingPrevious132=before;walkingCurrent132={position:[...player.position],yaw:player.yaw};
@@ -677,6 +692,7 @@ function updateCamera(dt,immediate=false){
  if(state.overview){camera=[...state.overview.camera];target=[...state.overview.target];return;}
  const walking=walkingPose132(),head=add(walking.position,[0,playerHeadLift178(),0]);
  if(state.firstPerson){target=add(head,[-Math.sin(walking.yaw+state.orbitYaw)*Math.cos(state.pitch),Math.sin(state.pitch),-Math.cos(walking.yaw+state.orbitYaw)*Math.cos(state.pitch)]);camera=head;return;}
+ recenterWalkCamera(dt);
  const angle=walking.yaw+state.orbitYaw,dir=norm([Math.sin(angle)*Math.cos(state.pitch),Math.sin(state.pitch)+.23,Math.cos(angle)*Math.cos(state.pitch)]),desired=state.radius;
  const hit=raycast(head,dir,desired,o=>!o.boundary);const radius=hit?Math.max(.15*PLAYER_SCALE,hit.distance-.18*PLAYER_SCALE):desired;
  smoothRadius=immediate?radius:radius<smoothRadius?radius:smoothRadius+(radius-smoothRadius)*Math.min(1,dt*5);
@@ -1070,6 +1086,12 @@ function floorPaintHeight68(x,z,expected=floorHeightAt(x,z),lift=.0006){
 function isFloorDecoration68(name,kind){return /FloorInlay|ZoneFloor/i.test(kind)||/floor.*(?:stripe|puck|stone_joint|divider)|lane_marking|crossing_stripe|sidewalk_joint|continuous_curved_exterior_inlay|landing tread band/i.test(name);}
 function advancePlayer(dt,input){
   walkingTicks132++;
+  // Walk in the avatar's existing direction; only the camera corrects.
+  if(input.ride)walkCameraReturning=false;
+  else if(!state.firstPerson&&!state.overview&&input.forward&&!input.backward){
+   walkCameraReturning=true;
+   if(pointer)pointer.returnOnRelease=true;
+  }
   const onEscalator=Hospitality140.carry(dt);
   // Right-handed venue coordinates reverse the original Babylon LH yaw sign.
   const turn=(input.left?1:0)-(input.right?1:0);player.yaw+=turn*2.0*dt;
@@ -2687,7 +2709,7 @@ const places={
 };
 function showError(message){Loading155.fail(message);}
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,5000);}
-function teleport(name,notify=false){const place=places[name];if(!place)return;if(!$('places').querySelector('option[value="'+name+'"]')){const o=document.createElement('option');o.value=name;o.textContent=place.label;$('places').append(o);}state.overview=place.view?{camera:[...place.view.camera],target:[...place.view.target]}:null;lastPlace=name;player.position=[place.p[0],place.p[1]-(place.scaledPlayer?0:.9*(1-PLAYER_SCALE)),place.p[2]];player.position[1]=Math.max(player.position[1],floorHeightAt(player.position[0],player.position[2])+PHYSICS.radii[1]+.14);player.yaw=place.yaw;player.vy=0;player.grounded=false;player.walkAmount=0;state.orbitYaw=0;state.pitch=.1;contact=null;contactAt=0;accumulator=0;keys.clear();$('places').value=name;
+function teleport(name,notify=false){const place=places[name];if(!place)return;if(!$('places').querySelector('option[value="'+name+'"]')){const o=document.createElement('option');o.value=name;o.textContent=place.label;$('places').append(o);}state.overview=place.view?{camera:[...place.view.camera],target:[...place.view.target]}:null;lastPlace=name;player.position=[place.p[0],place.p[1]-(place.scaledPlayer?0:.9*(1-PLAYER_SCALE)),place.p[2]];player.position[1]=Math.max(player.position[1],floorHeightAt(player.position[0],player.position[2])+PHYSICS.radii[1]+.14);player.yaw=place.yaw;player.vy=0;player.grounded=false;player.walkAmount=0;walkCameraReturning=false;state.orbitYaw=0;state.pitch=.1;contact=null;contactAt=0;accumulator=0;keys.clear();$('places').value=name;
  // Drop onto actual geometry, not a clamped Y plane.
  if(!state.ghost)for(let i=0;i<100;i++)advancePlayer(PHYSICS.step,{});
  updateCamera(0,true);updateHud();canvas.focus();if(notify)toast(place.label+' test position.');}
@@ -2700,7 +2722,7 @@ function download(data,name,type){const url=URL.createObjectURL(data instanceof 
 function exportReport(){saveIssue($('issueNote').value.trim()||'Saved current test location');download(JSON.stringify(getReport(),null,2),'micareerquest-ship-v9-report.json','application/json');toast('Report saved with your position, settings and last contacted object.');}
 function screenshot(){render();canvas.toBlob(blob=>{if(blob)download(blob,'micareerquest-ship-v6-view.png','image/png');else toast('Could not save the screenshot.');});}
 function toggle(key){if(key==='firstPerson'&&state.overview)teleport(lastPlace.startsWith('information-hub')?'information-hub':((lastPlace.startsWith('shipped-')||lastPlace.startsWith('discovery-'))?lastPlace:(lastPlace==='exteriorRear'?'river':'start')));state[key]=!state[key];keys.clear();if(key==='ghost'){player.vy=0;toast(state.ghost?'Pass-through mode: collision testing is OFF. Q / E moves down / up.':'Collision testing is ON. Use Reset if you are inside a wall.');}
- if(key==='firstPerson'){state.orbitYaw=0;state.pitch=0;}
+ if(key==='firstPerson'){walkCameraReturning=false;state.orbitYaw=0;state.pitch=0;}
  if(key==='debug')toast(state.debug?'Cyan = collidable structure. Orange = original campus boundary.':'Collider overlay hidden. Collisions remain active.');
  if(key==='boundaries')toast(state.boundaries?'Original campus boundaries are active.':'Campus boundaries disabled. This changes the test conditions.');
  updateCamera(0,true);updateHud();}
@@ -2723,9 +2745,20 @@ window.addEventListener('keydown',e=>{if(window.CharacterInspector?.active){if(e
  // help, numbered places) work only in the booth studio.
  if(STANDALONE_MODE)return;
  if(k==='c')toggle('debug');if(k==='g')toggle('ghost');if(k==='r'){state.ghost=false;teleport(lastPlace,true);}if(k==='p')exportReport();if(k==='h')$('help').open=!$('help').open;const placeNames=['entrance','gallery','hall','it','stairs','balcony','river','agriInner','agriOuter'];if(k>='1'&&k<='9')teleport(placeNames[+k-1],true);});
-window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();pointer=null;});document.addEventListener('visibilitychange',()=>{keys.clear();accumulator=0;lastTime=performance.now();});
-let pointer=null;canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{canvas.focus();canvas.setPointerCapture(e.pointerId);pointer={x:e.clientX,y:e.clientY};});canvas.addEventListener('pointerup',()=>pointer=null);canvas.addEventListener('pointercancel',()=>pointer=null);
-canvas.addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;pointer={x:e.clientX,y:e.clientY};if(state.overview){const t=state.overview.target,d=sub(state.overview.camera,t),r=len(d),a=Math.atan2(d[0],d[2])-dx*.004,ph=Math.max(.05,Math.min(1.45,Math.asin(d[1]/r)+dy*.003));state.overview.camera=add(t,[r*Math.cos(ph)*Math.sin(a),r*Math.sin(ph),r*Math.cos(ph)*Math.cos(a)]);updateCamera(0,true);return;}if(state.firstPerson)player.yaw-=dx*.004;else state.orbitYaw-=dx*.004;state.pitch=Math.max(-.65,Math.min(.85,state.pitch+(state.firstPerson?-1:1)*dy*.003));});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();pointer=null;walkCameraReturning=false;});document.addEventListener('visibilitychange',()=>{keys.clear();pointer=null;walkCameraReturning=false;accumulator=0;lastTime=performance.now();});
+let pointer=null;
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{
+ if(pointer)return;
+ canvas.focus();canvas.setPointerCapture(e.pointerId);
+ pointer={id:e.pointerId,x:e.clientX,y:e.clientY,returnOnRelease:false};
+});
+function releaseLookPointer(e){if(pointer?.id===e.pointerId)pointer=null;}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,releaseLookPointer);
+canvas.addEventListener('pointermove',e=>{if(pointer?.id!==e.pointerId)return;const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;pointer.x=e.clientX;pointer.y=e.clientY;if(state.overview){const t=state.overview.target,d=sub(state.overview.camera,t),r=len(d),a=Math.atan2(d[0],d[2])-dx*.004,ph=Math.max(.05,Math.min(1.45,Math.asin(d[1]/r)+dy*.003));state.overview.camera=add(t,[r*Math.cos(ph)*Math.sin(a),r*Math.sin(ph),r*Math.cos(ph)*Math.cos(a)]);updateCamera(0,true);return;}if(state.firstPerson)player.yaw-=dx*.004;else {
+ if(!pointer.returnOnRelease)walkCameraReturning=false;
+ state.orbitYaw=Math.atan2(Math.sin(state.orbitYaw-dx*.004),Math.cos(state.orbitYaw-dx*.004));
+ }state.pitch=Math.max(-.65,Math.min(.85,state.pitch+(state.firstPerson?-1:1)*dy*.003));});
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(state.overview){const t=state.overview.target,d=sub(state.overview.camera,t),r=len(d),nr=Math.max(window.CharacterInspector?.active?.55:2.5,Math.min(window.CharacterInspector?.active?6:160,r*Math.exp(e.deltaY*.001)));state.overview.camera=add(t,mul(d,nr/r));updateCamera(0,true);return;}state.radius=Math.max(.7*PLAYER_SCALE,Math.min(8*PLAYER_SCALE,state.radius*Math.exp(e.deltaY*.001)));},{passive:false});
 $('places').onchange=e=>teleport(e.target.value,true);$('cameraBtn').onclick=()=>toggle('firstPerson');$('debugBtn').onclick=()=>toggle('debug');$('resetBtn').onclick=()=>{state.ghost=false;teleport(lastPlace,true);};$('reportBtn').onclick=exportReport;$('screenshotBtn').onclick=screenshot;$('markBtn').onclick=()=>{saveIssue($('issueNote').value.trim()||'Suspected blockage');toast('Location marked. Save report to share it.');};
 $('ghostCheck').onchange=()=>toggle('ghost');$('boundaryCheck').onchange=()=>toggle('boundaries');$('roofCheck').onchange=e=>{state.roofs=e.target.checked;if(state.overview)state.overview.cutawayRoof=false;updateHud();render();};$('restoreRoofs').onclick=()=>{state.roofs=true;if(state.overview)state.overview.cutawayRoof=false;updateHud();render();};$('sculptureMotion').onchange=e=>{LandmarkMotion.setEnabled(e.target.checked);canvas.focus();};$('anchorCheck').onchange=()=>toggle('anchors');$('speed').onchange=e=>{state.speed=Number(e.target.value);keys.clear();};$('quality').onchange=e=>state.quality=Number(e.target.value);$('shadowCheck').onchange=e=>state.sunShadows=e.target.checked;
