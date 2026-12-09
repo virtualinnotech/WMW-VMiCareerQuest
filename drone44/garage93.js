@@ -1,18 +1,19 @@
 /* Vehicle-sized, hollow garage. Door visuals and both physics systems share one state. */
 window.Garage93=(()=>{
- const floor=.14,front=47,sections=4;
+ const floor=.14,front=47.10,sections=4;
  // Two pickup stalls share one double door; the UTV bay is a lower, attached
- // addition with a slight setback. Original repair vehicle spawns still fit.
+ // addition with a slight setback. Tighter vertical clearance keeps the
+ // residential doors proportioned to the actual truck and UTV models.
  const bays=[
-  {id:'double',x:-31.00,z:front,width:3.16,depth:3.95,opening:2.48,height:1.17,eave:1.57,ridge:2.16,stalls:2},
-  {id:'single',x:-28.65,z:front+.19,width:1.54,depth:3.08,opening:1.12,height:1.06,eave:1.42,ridge:1.89,stalls:1}
+  {id:'double',x:-31.00,z:front,width:2.94,depth:3.64,opening:2.44,height:.99,eave:1.29,ridge:1.62,bend:.10,stalls:2},
+  {id:'single',x:-28.79,z:front+.19,width:1.48,depth:2.87,opening:1.07,height:.92,eave:1.23,ridge:1.44,bend:.09,stalls:1}
  ];
  const bounds={
   left:bays[0].x-bays[0].width/2,right:bays[1].x+bays[1].width/2,
   front,back:bays[0].z+bays[0].depth,ridge:bays[0].ridge
  };
  const garageCenter=[(bounds.left+bounds.right)/2,1.15,(bounds.front+bounds.back)/2];
- let fixed=[],built=false,glowTime=0;
+ let fixed=[],built=false;
  function build(obstacle){
   if(built)return;built=true;
   const M=NetworkScene40.Mesh,materials=[];
@@ -54,14 +55,21 @@ window.Garage93=(()=>{
    for(const zz of [z,back]){const k=siding.v.length/6,n=[0,0,zz===z?-1:1];siding.v.push(x-w/2,e,zz,...n,x+w/2,e,zz,...n,x,r,zz,...n);siding.i.push(k,k+1,k+2);}
    for(const side of [-1,1])if((index===0&&side===-1)||(index===1&&side===1)){
     for(let zz=z+.1;zz<back;zz+=.13)trim.box([x+side*(w/2+.057),floor+wallH/2,zz],[.022,wallH-.05,.013]);
-    for(const zz of [z+1.15,z+2.65]){trim.box([x+side*(w/2+.075),1.13,zz],[.035,.46,.63]);glass.box([x+side*(w/2+.099),1.13,zz],[.012,.39,.55]);trim.box([x+side*(w/2+.111),1.13,zz],[.013,.39,.021]);}
+    const yy=floor+wallH*.59;
+    for(const zz of [z+d*.27,z+d*.71]){
+     trim.box([x+side*(w/2+.075),yy,zz],[.035,.35,.52]);
+     glass.box([x+side*(w/2+.099),yy,zz],[.012,.29,.45]);
+     trim.box([x+side*(w/2+.111),yy,zz],[.013,.29,.021]);
+    }
     steel.line([x+side*(w/2+.10),e,back],[x+side*(w/2+.10),floor+.05,back],.022);
    }
    // Visible rails follow the same bend as the articulated sectional door.
    for(const side of [-1,1]){
     const points=[];for(let i=0;i<=30;i++){const pose=track(b,i*(h*1.875+.25)/30);points.push([x+side*(b.opening/2+.025),pose.y,pose.z]);}steel.tube(points,.009);
    }
-   steel.line([x,floor+h+.25,z+.1],[x,floor+h+.25,z+1.9],.015);steel.box([x,floor+h+.30,z+1.78],[.16,.10,.20]);
+   const raised=floor+h+b.bend;
+   steel.line([x,raised+.024,z+.10],[x,raised+.024,z+1.7],.015);
+   steel.box([x,raised+.05,z+1.55],[.135,.064,.17]);
    warm.box([x,e-.035,z+1.84],[.39,.018,.07]);
    for(const dx of [-1,1].map(sign=>sign*(b.opening/2+pier*.61))){
     const px=x+dx,py=floor+h*.78,pz=z-.103;
@@ -101,17 +109,12 @@ window.Garage93=(()=>{
     b.panels.push([skin.build({surfaceType:13}),detail.build({rough:.56}),timber.build({rough:.57}),...(iron.i.length?[iron.build({metal:.55,rough:.4})]:[]),...(row===sections-1?[windowMesh.build({metal:.42,rough:.20})]:[])]);
    }
    b.amount=0;b.hold=0;b.blocked=false;b.bodies=[];setBlocked(b,true);
-   b.highlight=false;
-   const marker=new M([.08,.88,.20,1]);
-   for(const side of [-1,1])marker.box([x+side*(opening/2+.045),floor+h/2,z-.10],[.022,h+.06,.012]);
-   marker.box([x,floor+h+.047,z-.10],[opening+.11,.022,.012]);
-   b.marker=marker.build({emission:[.08,1.15,.18]});
    b.label=NetworkScene40.label(index?'UTV':'PICKUP');
   }
   fixed=materials.map(([m,p])=>m.build(p));
  }
  function track(b,s){
-  const radius=.19;
+  const radius=b.bend;
   if(s<=b.height)return {y:floor+s,z:b.z,angle:0};
   const a=Math.min(Math.PI/2,(s-b.height)/radius),extra=Math.max(0,s-b.height-Math.PI*radius/2);
   return {y:floor+b.height+radius*Math.sin(a),z:b.z+radius*(1-Math.cos(a))+extra,angle:a};
@@ -130,15 +133,9 @@ window.Garage93=(()=>{
  function update(dt){
   if(!built||!window.FarmScene63?.active||state.paused||document.hidden)return;
   dt=Math.min(dt,.08);
-  glowTime+=dt;
-  const mission=window.Drone44?.snapshot(),choosing=mission?.mission&&mission.phase==='repair'&&!mission.vehicle;
   const vehicles=[[window.FarmTruck67,.95,2.65],[window.FarmVehicles53,.67,1.28]].filter(([v])=>v?.snapshot().ready).map(([v,w,l])=>footprint(v.snapshot(),w,l));
   const driving=vehicles.find(v=>v.mounted),walking=!driving&&!window.Farming36?.mounted&&!window.Drone44?.active;
   for(const b of bays){
-   const vehicle=(b.id==='double'?window.FarmTruck67:window.FarmVehicles53)?.snapshot();
-   b.highlight=!!(choosing&&vehicle?.ready&&!vehicle.mounted&&Math.abs(vehicle.x-b.x)<b.width/2&&vehicle.z>b.z&&vehicle.z<b.z+b.depth);
-   const strength=b.highlight?.65+.16*Math.sin(glowTime*2.2):0;
-   for(const row of b.panels)for(const batch of row.slice(0,2))batch.emission=[strength*.06,strength,strength*.12];
    const pedestrian=walking&&Math.abs(player.position[0]-b.x)<b.opening/2+1.0&&player.position[2]>b.z-1.6&&player.position[2]<b.z+b.depth+.35;
    const approach=driving&&Math.abs(driving.x-b.x)<b.opening/2+driving.ex+.4&&driving.z>b.z-4.8-driving.ez&&driving.z<b.z+b.depth+driving.ez;
    const obstructed=vehicles.some(v=>Math.abs(v.x-b.x)<b.opening/2+v.ex+.10&&Math.abs(v.z-b.z)<v.ez+.20);
@@ -153,12 +150,15 @@ window.Garage93=(()=>{
  function draw(planes){
   if(!built||!sphereVisible(garageCenter,4.5,planes))return;
   for(const batch of fixed)drawBatch(batch);
-  for(const b of bays){if(b.highlight)drawBatch(b.marker);drawBatch(b.label,transform([b.x,b.eave+.105,b.z-.096],[b.id==='double'?.85:.6,.13,1],0,Math.PI));}
+  for(const b of bays){
+   const head=floor+b.height,y=head+(b.eave-head)*.66;
+   drawBatch(b.label,transform([b.x,y,b.z-.096],[b.id==='double'?.69:.49,.075,1],0,Math.PI));
+  }
   for(const b of bays)for(let row=0;row<sections;row++){
    const p=track(b,(row+.5)*b.height/sections+b.amount*(b.height+.20));
    const matrix=transform([b.x,p.y,p.z],[1,1,1],p.angle);
    for(const batch of b.panels[row])drawBatch(batch,matrix);
   }
  }
- return {build,draw,update,attachPhysics,snapshot:()=>({floor,bounds:{...bounds},bays:bays.map(({id,x,z,width,depth,opening,height,eave,ridge,stalls,amount,blocked,highlight})=>({id,x,z,width,depth,opening,height,eave,ridge,stalls,amount,blocked,highlight})),batches:fixed.length+bays.reduce((n,b)=>n+(b.panels?.flat().length||0)+2,0)})};
+ return {build,draw,update,attachPhysics,snapshot:()=>({floor,bounds:{...bounds},bays:bays.map(({id,x,z,width,depth,opening,height,eave,ridge,stalls,amount,blocked})=>({id,x,z,width,depth,opening,height,eave,ridge,stalls,amount,blocked})),batches:fixed.length+bays.reduce((n,b)=>n+(b.panels?.flat().length||0)+1,0)})};
 })();

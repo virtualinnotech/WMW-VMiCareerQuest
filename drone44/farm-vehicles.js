@@ -29,7 +29,7 @@ function createFarmVehicle53(options={}){
  const parked=[];
  const local=(x,y,z)=>tp(transform([car.x,Y,car.z],[1,1,1],0,car.yaw),x,y,z);
  const busy=()=>window.FarmTruck67?.mounted||(truck&&FarmVehicles53.mounted)||Farming36.mounted||Ambulance35.mounted||Forklift34.mounted||Drone44.active||Crane39.active||Welding43.active||MRI42.active;
- const near=()=>window.FarmScene63?.active&&ready&&!busy()&&!state.paused&&!state.overview&&!HubGuide.snapshot().dialogOpen&&Math.hypot(player.position[0]-car.x,player.position[2]-car.z)<(truck?1.9:1.35);
+ const near=()=>window.FarmScene63?.active&&!window.Drone44?.resultOpen&&!window.Drone44?.repairReady&&ready&&!busy()&&!state.paused&&!state.overview&&!HubGuide.snapshot().dialogOpen&&Math.hypot(player.position[0]-car.x,player.position[2]-car.z)<(truck?1.9:1.35);
  const rectangle=(name,x,z,w,d)=>({name,minY:.14,maxY:2,points:[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]});
  function initPhysics(){
   const shapes=FarmBoundary48.collisions.filter(c=>!(c.x===-46&&c.z===34.1)).map(c=>rectangle('Farm fence',c.x,c.z,c.width,c.depth));

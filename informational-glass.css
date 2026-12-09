@@ -530,8 +530,8 @@ body #missions99 .m99-content .m99-gem > svg {
   background:linear-gradient(160deg,#656974,#585860 58%,#4c4845)!important;
   border-color:#ffffff38!important;
   box-shadow:0 18px 46px #0a0a0bc4,inset 0 1px 0 #ffffff32!important;
-  scrollbar-color:#a3a7c2 #55565d;
  }
+ body #missions99>.m99-content,body #missionListCard {scrollbar-width:thin;scrollbar-color:#a3a7c2 transparent;}
  body #missions99::backdrop,body #missionListOverlay {
   background:linear-gradient(175deg,#22252ef0,#171719db 55%,#0e0d09f2)!important;
  }

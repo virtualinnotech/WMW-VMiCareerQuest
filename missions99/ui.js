@@ -55,12 +55,20 @@ window.MissionUI99=(()=>{
   return false;
  }
  const drafts=new Map();
- function header(title,back){dialog.dataset.view=view;dialog.replaceChildren();const h=el('div',undefined,'m99-head');if(back){const b=button('',back,'arrow-left');b.classList.add('m99-back');b.title='Back to missions';b.setAttribute('aria-label',b.title);h.append(b);}heading=el('h2',title);heading.id='missionTitle99';const x=button('',close,'x');x.classList.add('m99-close');x.title='Close missions';x.setAttribute('aria-label',x.title);h.append(heading,x);body=el('div',undefined,'m99-content');dialog.append(h,body);}
+ function header(title,back){dialog.dataset.view=view;dialog.replaceChildren();const h=el('div',undefined,'m99-head');if(back){const b=button('',back,'arrow-left');b.classList.add('m99-back');b.title='Back to missions';b.setAttribute('aria-label',b.title);h.append(b);}heading=el('h2',title);heading.id='missionTitle99';const x=button('',close,'x');x.classList.add('m99-close');x.title='Close missions';x.setAttribute('aria-label',x.title);h.append(heading,x);body=el('div',undefined,'m99-content');body.tabIndex=0;body.setAttribute('role','region');body.setAttribute('aria-label','Mission details');dialog.append(h,body);}
  function show(){if(dialog.open)return;pausedBefore=state.paused;focusBefore=document.activeElement;state.paused=true;keys.clear();if(document.pointerLockElement)document.exitPointerLock();dialog.showModal();}
  function close(){if(blockedAlert.open){dismissBlocked();return;}if(!dialog.open)return;if(answerAlert.open){answerAlert.close();return;}dialog.close();state.paused=pausedBefore;keys.clear();if(focusBefore?.isConnected)focusBefore.focus();else canvas.focus();}
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  // Modal keys must not also move the character or start another challenge.
- window.addEventListener('keydown',e=>{if(!dialog.open)return;if(e.key==='Escape'){e.preventDefault();if(answerAlert.open)answerAlert.close();else close();}e.stopImmediatePropagation();},true);
+ window.addEventListener('keydown',e=>{
+  if(!dialog.open)return;
+  if(e.key==='Escape'){e.preventDefault();if(answerAlert.open)answerAlert.close();else close();}
+  else if(!answerAlert.open&&e.target===body){
+   const y={Home:0,End:body.scrollHeight,PageUp:body.scrollTop-body.clientHeight*.9,PageDown:body.scrollTop+body.clientHeight*.9}[e.key];
+   if(Number.isFinite(y)){e.preventDefault();body.scrollTop=y;}
+  }
+  e.stopImmediatePropagation();
+ },true);
  window.addEventListener('keyup',e=>{if(dialog.open)e.stopImmediatePropagation();},true);
  function note(text,cls){const n=el('p',text,cls);body.append(n);return n;}
  function status(){saveStatus=el('p','', 'm99-status');saveStatus.setAttribute('role','status');body.append(saveStatus);}
@@ -159,7 +167,7 @@ window.MissionUI99=(()=>{
   if(!store.complete())return;view='certificate';header('Your Certificate',home);
   const actions=el('div',undefined,'m99-actions');
   actions.append(button('Print certificate',()=>print(false),'printer'),button('Print certificate & responses',()=>print(true),'printer'));
-  body.append(actions,makeCertificate());dialog.scrollTop=0;
+  body.append(actions,makeCertificate());body.scrollTop=0;
  }
  async function print(includeResponses){
   if(!store.complete()||printRoot)return;

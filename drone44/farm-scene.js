@@ -6,7 +6,7 @@ window.FarmScene63=(()=>{
  function syncChallengeChrome(){
   const compact=active&&(harvestEntry||window.Drone44?.mission||window.Farming36?.mounted||window.ChallengeEntry38?.snapshot?.().active==='farm');
   document.body.classList.toggle('farm-challenge-minimal',compact);
-  if(button)button.hidden=!active||compact;
+  if(button)button.hidden=!active||compact||!!(window.Drone44?.roaming&&(window.FarmVehicles53?.mounted||window.FarmTruck67?.mounted));
  }
  function set(value){
   if(active===value)return;
@@ -29,7 +29,7 @@ window.FarmScene63=(()=>{
   if(window.FarmTruck67?.mounted)FarmTruck67.exit(true);
   if(window.FarmVehicles53?.mounted)FarmVehicles53.exit(true);
   if(window.Farming36?.mounted)Farming36.exit(true);
-  if(window.Drone44?.mission){Drone44.exit();return;}
+  if(window.Drone44?.mission||window.Drone44?.roaming){Drone44.exit();return;}
   window.ChallengeEntry38?.visit('farm');
  }
  function build(){
@@ -52,7 +52,7 @@ window.FarmScene63=(()=>{
  }
  function init(){
   button=document.createElement('button');button.id='farmReturn63';button.textContent='Return to venue';button.hidden=!active;button.onclick=back;document.body.append(button);
-  const style=document.createElement('style');style.textContent='#farmReturn63{position:fixed;right:16px;bottom:110px;z-index:46;padding:10px 14px;border:1px solid #b6d5bd;border-radius:4px;color:white;background:#193a29;cursor:pointer}#farmReturn63[hidden]{display:none}.countryside63 #staffPrompt{display:none!important}#droneMap44,body.farm-challenge-minimal :is(#farmReturn63,#farmMap36),body[data-challenge41="farm"] :is(#farmReturn63,#farmMap36),body.drone44-active :is(#farmReturn63,#droneControls44 [data-exit]){display:none!important}body:is(.farm-challenge-minimal,[data-challenge41="farm"]) #farmReadout36{grid-template-columns:minmax(0,1fr)!important}';document.head.append(style);
+  const style=document.createElement('style');style.textContent='#farmReturn63{position:fixed;right:16px;bottom:110px;z-index:46;padding:10px 14px;border:1px solid #b6d5bd;border-radius:4px;color:white;background:#193a29;cursor:pointer}body.drone44-roam #farmReturn63{bottom:160px}#farmReturn63[hidden]{display:none}.countryside63 #staffPrompt{display:none!important}#droneMap44,body.farm-challenge-minimal :is(#farmReturn63,#farmMap36),body[data-challenge41="farm"] :is(#farmReturn63,#farmMap36),body.drone44-active :is(#farmReturn63,#droneControls44 [data-exit]){display:none!important}body:is(.farm-challenge-minimal,[data-challenge41="farm"]) #farmReadout36{grid-template-columns:minmax(0,1fr)!important}';document.head.append(style);
  }
  return {enter,leave,back,draw,update,preload:()=>{if(!ground)build();},get active(){return active;},get harvest(){return active&&harvestEntry;},acceptCollider:c=>farmCollider(c)===active,snapshot:()=>({active,scene:active?'countryside':'city',cityBatches:baseRenderBatches?.length||0,farmColliders:baselineColliders?.filter(farmCollider).length||0}),init};
 })();
@@ -60,12 +60,12 @@ window.FarmScene63=(()=>{
  const tele=teleport,walk=advancePlayer;
  teleport=function(name,...args){
   if(!places[name])return;
-  if(window.Drone44?.mission)Drone44.exit();
+  if(window.Drone44?.mission||window.Drone44?.roaming)Drone44.exit();
   if(window.FarmVehicles53?.mounted)FarmVehicles53.exit(true);
   if(window.Farming36?.mounted)Farming36.exit(true);
   if(places[name].scene==='farm'||['farm36','utv53','stables52'].includes(name))FarmScene63.enter(name==='farm36'?'harvest':FarmScene63.active?undefined:'explore');else FarmScene63.leave();
   return tele(name,...args);
  };
- advancePlayer=function(...args){walk(...args);if(FarmScene63.active&&!window.Drone44?.active){const b=FarmBoundary48.bounds;player.position[0]=Math.max(b.left-1,Math.min(b.right+1,player.position[0]));player.position[2]=Math.max(b.north-1,Math.min(b.south+1,player.position[2]));}};
+ advancePlayer=function(...args){if(window.Drone44?.resultOpen){keys.clear();return;}walk(...args);if(FarmScene63.active&&!window.Drone44?.active){const b=FarmBoundary48.bounds;player.position[0]=Math.max(b.left-1,Math.min(b.right+1,player.position[0]));player.position[2]=Math.max(b.north-1,Math.min(b.south+1,player.position[2]));}};
  FarmScene63.init();
 }

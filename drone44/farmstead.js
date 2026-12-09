@@ -1,6 +1,6 @@
 /* Rural buildings are prepared at startup and reused on countryside visits. */
 window.Farmstead65=(()=>{
- const house=[-17,.14,49],truck=[-31.55,.14,49.3],barn=[-49,.14,49],batches=[],obstacles=[];
+ const house=[-17,.14,49],truck=[-31.55,.14,49.10],barn=[-49,.14,49],batches=[],obstacles=[];
  let started=false,ready=false,error=null,models;
  const parkedTrucks=[];
  function obstacle(name,x,z,width,depth,height=3){

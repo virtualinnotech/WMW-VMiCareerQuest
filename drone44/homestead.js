@@ -43,14 +43,14 @@ window.Homestead89=(()=>{
   asphalt.plane([-25,.175,43.8],[25,5.6]);
   ribbon(asphalt,driveway,3.7,.175);
   ribbon(gravel,[[-61.5,39],[-49,39],[-38,39.2],[-33,41.5],[-28,43]],3.5,.17);
-  const apron=garage.width+.20;
-  asphalt.plane([garage.x,.14,45.41],[apron,2.5]);
-  concrete.plane([garage.x,.14,46.54],[apron,1.33]);
+  const apron=garage.width+.20,apronCenter=garageBounds.front-.46;
+  asphalt.plane([garage.x,.14,garageBounds.front-1.59],[apron,2.5]);
+  concrete.plane([garage.x,.14,apronCenter],[apron,1.33]);
   // Fine expansion joints in the unramped concrete apron.
   for(const b of Garage93.snapshot().bays)
    for(const dx of [-1,1])if(b.stalls>1||dx===1)
-    FarmSurface91.plane([b.x+dx*b.width/4,.14,46.53],[.012,1.26],[.435,.435,.406,1],{surfaceType:1});
-  FarmSurface91.plane([garage.x,.14,46.45],[apron-.03,.015],[.435,.435,.406,1],{surfaceType:1});
+    FarmSurface91.plane([b.x+dx*b.width/4,.14,apronCenter-.01],[.012,1.26],[.435,.435,.406,1],{surfaceType:1});
+  FarmSurface91.plane([garage.x,.14,apronCenter-.09],[apron-.03,.015],[.435,.435,.406,1],{surfaceType:1});
   ribbon(concrete,[[-17,46.95],[-17,45.4],[-18.8,44.9]],1.15,.20);
   // Roadside entrance uses the existing gap in the fence.
   asphalt.plane([-3.65,.17,15],[4.7,128]);

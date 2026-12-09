@@ -11,6 +11,24 @@
 #dronePanel44[hidden],#dronePrompt44[hidden],#droneMap44[hidden],#droneControls44[hidden]{display:none}.drone44-active #cameraBtn,.drone44-active #aim{display:none!important}
 
 
+/* The one repair action sits above the bottom navigation and lights up on arrival. */
+body #droneRepair56:not([hidden]){outline:2px solid #abedff;outline-offset:3px;}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none){
+ body #droneRepair56:not([hidden]){animation:drone44-reset-glow 1.25s ease-in-out infinite alternate;}
+}
+@keyframes drone44-reset-glow{
+ from{box-shadow:0 0 0 2px #45bafa55,0 4px 15px #10253680}
+ to{box-shadow:0 0 0 5px #4bc7ff90,0 4px 24px #19afff9c}
+}
+body #dronePanel44:has([data-roam]) h2{padding-inline-end:47px}
+body #dronePanel44 button[data-roam].icon-only{
+ position:absolute;top:10px;right:10px;display:grid;place-items:center;
+ min-width:44px;min-height:44px;padding:0;margin:0;border-radius:50%;
+ border:1px solid #8298aa60;background:#fff9;color:#223242;
+ font-size:25px;line-height:1;box-shadow:none;
+}
+body #dronePanel44 button[data-roam].icon-only:hover{background:#76d577;color:#153024}
+
 /* A small reticle anchored to a real sprinkler head. No screen-wide arrows. */
 #droneInspectHint44 {
  position:fixed;z-index:54;transform:translate(-50%,-50%);width:44px;height:44px;

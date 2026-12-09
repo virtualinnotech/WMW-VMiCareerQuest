@@ -9,6 +9,17 @@
 .m99-print{font:14px/1.5 system-ui;color:#203037;overflow-wrap:anywhere}.m99-print h1{font-size:30px;line-height:1.2;margin:22px 0 8px}.m99-print h2{font-size:21px;margin:18px 0 8px}.m99-print h3{font-size:16px}.m99-print p{white-space:pre-wrap}.m99-print .m99-brand{width:260px;max-width:80%;height:auto}.m99-print .m99-name{font-size:26px;font-weight:700}.m99-print .m99-awards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:24px 0}.m99-print .m99-award{display:flex;gap:9px;align-items:center;font-size:12px}.m99-print svg{width:24px;height:24px}.m99-print .m99-logo{display:flex;gap:14px;align-items:center;padding:16px 0;border-top:1px solid #ccc;border-bottom:1px solid #ccc}.m99-print .m99-logo svg{width:45px;height:45px;color:var(--gem)}.m99-print .m99-answer{break-inside:avoid;border-bottom:1px solid #dbe1e4;padding:10px 0}.m99-print .m99-answer p{margin:5px 0 12px}.m99-print .m99-section{margin-top:28px}.m99-print .m99-label{font-weight:600;color:#43545c}
 #missions99 .m99-head h2{min-width:0;overflow-wrap:anywhere}#missions99 .m99-head>button{flex:none}#missions99 .m99-row h3{overflow-wrap:anywhere}
 
+/* The shell supplies the uninterrupted beveled glass. Only the inner pane
+   scrolls, so the OS track never paints a square over the border or corners. */
+#missions99[open]{display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}
+#missions99>.m99-head{position:relative;top:auto;flex:none}
+#missions99>.m99-content{
+ flex:0 1 auto;min-height:0;min-width:0;margin:4px 11px 10px 4px;
+ overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+#missions99>.m99-content:focus-visible{outline-offset:-3px}
+
+
 /* A quiet, standalone certificate on paper; the portfolio begins underneath. */
 .m99-print .m99-cert-paper {
  box-sizing:border-box;position:relative;isolation:isolate;display:grid;justify-items:center;align-content:center;
