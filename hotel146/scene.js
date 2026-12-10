@@ -52,7 +52,7 @@ window.HotelScene146=(()=>{
   for(const x of [-2.15,2.15])box([x,3.33,3.635],[.64,1.27,.012],[.19,.28,.31,1]);
   for(const o of objects)model(...o);
   screen(s);drawBatch(logo.batch,transform(at(C.reception.logo),[2.4,.34,1],0,Math.PI/2));
-  for(const z of [-2.55,-.45])for(const y of [.19,.39])ball([-2.183,y,z],[.012,.012,.012],[.66,.44,.14,1]);
+  for(const z of [-2.55,-.45])for(const y of [.19,.39])ball(C.receptionPoint([-2.183,y,z]),[.012,.012,.012],[.66,.44,.14,1]);
   drawBatch(logo.batch,transform(at([0,1.27,C.door151.front-.114]),[1.34,.20,1],0,Math.PI));
   // In-world monitor faces the employee, with a matching accessible computer panel.
   drawBatch(monitor.batch,transform(at(C.reception.monitor),[.276*C.reception.computerScale,.155*C.reception.computerScale,1],0,-Math.PI/2));
@@ -61,7 +61,7 @@ window.HotelScene146=(()=>{
   if(doorman)RobotExhibit20.animatedAsset.drawOne(doorman);
   if(staff&&!driving)RobotExhibit20.animatedAsset.drawOne(staff);
   if(dog&&!driving)RobotExhibit20.animatedAsset.drawOne(dog);
-  if(!driving)rod([-1.75,.29,-1.68],[-1.65,.19,-1.98],.005,[.28,.13,.06,1]);
+  if(!driving)rod(C.receptionPoint([-1.75,.29,-1.68]),C.receptionPoint([-1.65,.19,-1.98]),.005,[.28,.13,.06,1]);
   // The supplied rotor turns independently of its fixed drum and canopy.
   for(const part of models['revolving-door']){
    const matrix=mm(transform(at([0,0,C.door151.z]),[1,1,1],0,part.name==='door-rotor'?door:0),part.matrix);
@@ -84,7 +84,7 @@ window.HotelScene146=(()=>{
   for(const x of [-2.95,-1.35,0,1.35,2.95])for(const y of [0,2.1])objects.push(['wall-panel',[x,y,3.62],1,Math.PI]);
   await CrowdGraphics.prepareModels(()=>{});const person=characterState.models.get('roger_character');
   guest={id:'hotel-guest146',kind:'boothStaff',model:person,position:at(guestPoint),yaw:-Math.PI/2,phase:0,clock:0,waveUntil:0,mode:'idle',outfit:{...CrowdWardrobe.appearance(146,24680,person),flags:[1,0,0,0]}};
-  const dogModel=await RobotExhibit20.animatedAsset.loadModel('./city106/dogs112/dog.glb?v=112','Hotel guest dog');dog=RobotExhibit20.animatedAsset.actor(dogModel,{position:at([-1.65,0,-2]),yaw:-Math.PI/2,scale:1});RobotExhibit20.animatedAsset.pose(dog,'Idle',0,1);
+  const dogModel=await RobotExhibit20.animatedAsset.loadModel('./city106/dogs112/dog.glb?v=112','Hotel guest dog');dog=RobotExhibit20.animatedAsset.actor(dogModel,{position:at(C.receptionPoint([-1.65,0,-2])),yaw:-Math.PI/2,scale:1});RobotExhibit20.animatedAsset.pose(dog,'Idle',0,1);
   for(const [name,position,scale,yaw] of [C.doorman154,C.staff154]){
    const model=await RobotExhibit20.animatedAsset.loadModel('./hotel146/assets/'+name+'.glb?v=154',name);
    const actor=RobotExhibit20.animatedAsset.actor(model,{position:at(position),yaw,scale});RobotExhibit20.animatedAsset.pose(actor,'Idle',0,1);

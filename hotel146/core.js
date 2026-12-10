@@ -2,7 +2,9 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HotelCore146=api;})(globalThis,()=>{
  'use strict';
  const building='City_Front_103_Building-Medium-01',origin=[-26.7315,-.099,51.7019],kiosk=[-19.25,3.027,-14.15];
- const reception={position:[-2.58,0,-1.5],scale:[1.45,2.30,1.65],yaw:Math.PI,employee:[-3.16,0,-1.48],guest:[-1.73,0,-1.5],logo:[-2.168,.28,-1.5],computer:[-2.34,.456,-2.04],computerScale:.85,monitor:[-2.3043,.59625,-2.06635]};
+ // Move the fitted counter toward the lobby, leaving a usable aisle on the staff side.
+ const receptionShift=.34, receptionPoint=([x,y,z])=>[x+receptionShift,y,z];
+ const reception={position:receptionPoint([-2.58,0,-1.5]),scale:[1.45,2.30,1.65],yaw:Math.PI,employee:[-2.99,0,-1.48],guest:receptionPoint([-1.73,0,-1.5]),logo:receptionPoint([-2.168,.28,-1.5]),computer:receptionPoint([-2.34,.456,-2.04]),computerScale:.85,monitor:receptionPoint([-2.3043,.59625,-2.06635])};
  const kioskDesk={scale:[1.45,2.30,1.90],yaw:-Math.PI/2,approach:[0,0,-.95],logo:[0,.28,-.412]};
  const windowBays151=[-3.22,-1.96,-.70,.56,1.82,3.08];
  const windows=[{y:.12,height:1.90},{y:2.20,height:2.05}].flatMap(row=>[
@@ -98,5 +100,5 @@
  }
  const retired=new Set(['City109 shopfronts 133','City109 shopfronts 134','City109 shopfronts 135','City109 shopfronts 136','City111 shopAwnings 31','City111 shopAwnings 32','City111 menus 11','City111 fireEscapes 17','District115 sidewalk green tree 1728']);
  const removeOriginal=name=>retired.has(name);
- return {building,origin,kiosk,reception,kioskDesk,windows,windowBays151,envelope151,door151,reading153,name,waiting154,doorman154,staff154,bounds,cutHeight,stairs,booking,steps,create,owns,clip,source,removeOriginal,groundNames,pavingSource,insideLobby150,lobbyOccludes150};
+ return {building,origin,kiosk,reception,receptionPoint,kioskDesk,windows,windowBays151,envelope151,door151,reading153,name,waiting154,doorman154,staff154,bounds,cutHeight,stairs,booking,steps,create,owns,clip,source,removeOriginal,groundNames,pavingSource,insideLobby150,lobbyOccludes150};
 });

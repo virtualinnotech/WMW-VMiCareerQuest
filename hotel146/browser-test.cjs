@@ -2,11 +2,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 const out=path.resolve(__dirname,'../../work/hotel146');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];page.setDefaultTimeout(120000);
  page.on('pageerror',e=>{errors.push(e.message);console.log('ERROR',e.message)});page.on('console',m=>{if(/Hotel146|GL_INVALID|shader.*ERROR/.test(m.text()))console.log(m.text())});
- await page.addInitScript(()=>localStorage.setItem('mcqOnboardingDone_v1','1'));await page.goto('http://127.0.0.1:8014/venue-frame.html?v=20261020-hotel154&time=night&challenge=hotel');
+ await page.addInitScript(()=>localStorage.setItem('mcqOnboardingDone_v1','1'));await page.goto(process.env.MCQ_HOTEL_TEST_URL||'http://127.0.0.1:8014/venue-frame.html?v=20261020-hotel154&time=night&challenge=hotel');
  await page.waitForFunction(()=>window.Hotel146?.snapshot().ready||window.Hotel146?.snapshot().error,null,{timeout:180000});console.log('INIT',await page.evaluate(()=>Hotel146.snapshot()));assert.equal(await page.evaluate(()=>Hotel146.snapshot().error),null);
  await page.waitForFunction(()=>state.ready&&AnimatedCharacters.hasPlayer()&&!Loading155.blocked,null,{timeout:300000});await page.evaluate(async()=>{await venueLayoutReady;Crowd.pause(true);applyStudentMode();CityLighting131.test.setTime(2100);state.paused=false;Hotel146.visit();});
  async function shot(name){const gpu=await page.evaluate(async()=>{updateCamera(0,true);await new Promise(requestAnimationFrame);render();const pixels=new Uint8Array(64*64*4);gl.readPixels(canvas.width/2-32|0,canvas.height/2-32|0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,pixels);return{lost:gl.isContextLost(),error:gl.getError(),colors:new Set(Array.from({length:4096},(_,i)=>pixels.slice(i*4,i*4+3).join(','))).size};});assert(!gpu.lost&&gpu.error===0&&gpu.colors>12,'healthy nonblank framebuffer: '+name);const png=await page.screenshot({timeout:120000});fs.writeFileSync(path.join(out,name+'.png'),png);const stat=await sharp(png).stats();assert(stat.channels.some(c=>c.stdev>10));}
- await shot('kiosk');assert(await page.evaluate(()=>HotelCore146.kiosk[2]>-15&&HotelCore146.kiosk[0]<-17));await page.keyboard.press('t');assert(await page.evaluate(()=>Hotel146.active));await shot('check-in');
+ await shot('kiosk');assert(await page.evaluate(()=>HotelCore146.kiosk[2]>-15&&HotelCore146.kiosk[0]<-17));const approach=await page.evaluate(()=>{
+  const point=add(HotelCore146.kiosk,HotelCore146.kioskDesk.approach);
+  player.position=add(point,[0,PHYSICS.radii[1]+.012,-1.38]);player.yaw=Math.PI;player.vy=0;player.grounded=true;
+  let closest=Infinity;
+  for(let i=0;i<180;i++){advancePlayer(1/60,{forward:true});Hotel146.update(1/60);closest=Math.min(closest,Math.hypot(player.position[0]-point[0],player.position[2]-point[2]));if(Hotel146.active||closest<.28)break;}
+  return{closest,active:Hotel146.active,prompt:!document.querySelector('#hotelPrompt146').hidden};
+ });
+ assert(approach.closest<.4&&approach.prompt&&!approach.active,'walking to the kiosk shows a prompt but never starts check-in');
+ await page.keyboard.press('t');assert(await page.evaluate(()=>Hotel146.active));await shot('check-in');
  await page.getByRole('button',{name:'Look at computer',exact:true}).click();await shot('computer149');await page.getByRole('button',{name:'Look at guest',exact:true}).click();
  const fixed=await page.evaluate(()=>({position:[...player.position],yaw:player.yaw}));
  await page.mouse.move(550,400);await page.mouse.down();await page.mouse.move(700,440,{steps:6});await page.mouse.up();
@@ -14,10 +22,10 @@ const out=path.resolve(__dirname,'../../work/hotel146');
  assert(await page.evaluate(yaw=>Math.abs(player.yaw-yaw)>.2,fixed.yaw),'drag and arrow input can look around reception');
  await page.evaluate(()=>{for(let i=0;i<60;i++)advancePlayer(1/60,{forward:true});});
  assert.deepEqual(await page.evaluate(()=>player.position),fixed.position,'challenge keeps the student in place');
- await page.getByRole('button',{name:'Leave reception',exact:true}).click();
- assert.deepEqual(await page.evaluate(()=>player.position),fixed.position,'X leaves the student behind the desk');
- const walkAway=await page.evaluate(()=>{state.speed=2;player.yaw=0;player.vy=0;for(let i=0;i<110;i++)advancePlayer(1/60,{forward:true});return player.position[2]-HotelCore146.origin[2];});
- assert(walkAway< -3.25,'can walk out from behind the desk after X');
+ await page.getByRole('button',{name:'Back to venue',exact:true}).click();
+ const walkAway=await page.evaluate(()=>{const start=[...player.position];state.speed=2;for(let i=0;i<40;i++)advancePlayer(1/60,{forward:true});return{start,end:[...player.position]};});
+ assert(Math.abs(walkAway.start[0]-await page.evaluate(()=>HotelCore146.kiosk[0]))<.1,'X returns kiosk visitors to the venue');
+ assert(walkAway.end[2]<walkAway.start[2]-.4,'can walk forward after X');
  assert(await page.evaluate(()=>HotelScene146.snapshot().people.length===2&&HotelScene146.snapshot().people.every(p=>p.mode==='Idle')),'new supplied doorman and reception staff idle');
  assert(await page.evaluate(()=>!HotelScene146.models.couch&&!colliders.some(c=>/circular couch/i.test(c.name))),'central blue seat removed');
  assert(await page.evaluate(()=>!City106.batches.some(b=>b.name==='District115 sidewalk green tree 1728')),'tree no longer intersects the entrance');
@@ -50,5 +58,6 @@ const out=path.resolve(__dirname,'../../work/hotel146');
  await page.evaluate(()=>{state.paused=false;state.overview=null;Hotel146.visit();});await page.keyboard.press('t');
  for(let i=0;i<8;i++){await page.keyboard.press('1');if(i<7)await page.keyboard.press('Enter');}assert.equal(await page.evaluate(()=>Hotel146.snapshot().score),100);assert(await page.evaluate(()=>JSON.parse(localStorage.getItem(MissionCore99.KEY)).challenges.hotel));await shot('complete');
  await page.setViewportSize({width:1280,height:800});await page.evaluate(()=>state.paused=true);await shot('laptop');const boxes=await page.locator('#hotelTop146,#hotelComputer146,#hotelGuest146').evaluateAll(ns=>ns.map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom}}));assert(boxes.every(r=>r.x>=0&&r.y>=0&&r.right<=1280&&r.bottom<=800));
- const donePosition=await page.evaluate(()=>[...player.position]);await page.getByRole('button',{name:'Done',exact:true}).click();assert(!(await page.evaluate(()=>Hotel146.active)));assert.deepEqual(await page.evaluate(()=>player.position),donePosition,'Done leaves the student behind reception');assert.equal(errors.length,0);console.log('Hotel browser passed',boxes);
+ await page.getByRole('button',{name:'Done',exact:true}).click();assert(!(await page.evaluate(()=>Hotel146.active)));
+ assert(await page.evaluate(()=>Math.abs(player.position[0]-HotelCore146.kiosk[0])<.1&&!state.firstPerson),'Done returns kiosk visitors to the venue, ready to walk');assert.equal(errors.length,0);console.log('Hotel browser passed',boxes);
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

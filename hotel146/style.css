@@ -1,10 +1,143 @@
-body.hotel146-active #skillHud,body.hotel146-active #aim,body.hotel146-active header,body.hotel146-active #leftTools,body.hotel146-active #rightTools,body.hotel146-active #missionMenuButton,body.hotel146-active #fpToggle,body.hotel146-active #sectorNav{display:none!important}
-body.hotel146-active #missionIconBtn,body.hotel146-active #controlsIconBtn,body.hotel146-active #cameraBtn,body.hotel146-active #sectorShortcuts,body.hotel146-active #challengeHud41,body.hotel146-active #staffPrompt{display:none!important}
-#hotelTop146,#hotelComputer146,#hotelGuest146,#hotelPrompt146{position:fixed;z-index:85;box-sizing:border-box;letter-spacing:0;font-family:Inter,system-ui,sans-serif}
-#hotelTop146{top:16px;left:20px;right:20px;display:flex;align-items:center;gap:12px;padding:12px 16px;background:#172c2ceF;border:1px solid #bb9c5e;color:#fff;border-radius:6px}
-#hotelTop146>div{margin-right:auto}#hotelTop146 strong{display:block;font-family:Georgia,serif;font-size:18px;font-weight:400}#hotelTop146 span{display:block;font-size:11px;color:#d4b978;margin-top:3px}#hotelTop146 progress{width:100px;height:5px;accent-color:#d3b76f}#hotelTop146 output{font-size:13px;min-width:68px}#hotelTop146 button{width:36px;height:36px;padding:8px;border-radius:4px;display:grid;place-items:center}#hotelTop146 svg{width:18px;height:18px}
-#hotelComputer146{top:110px;bottom:24px;right:24px;width:390px;max-width:40%;overflow:auto;background:#f4f6f4;color:#203332;border:5px solid #263634;border-radius:6px;box-shadow:0 16px 42px #0005;padding:0 18px 18px}
-.h146-system{display:flex;justify-content:space-between;align-items:center;margin:0 -18px;padding:14px 18px;background:#254844;color:#fff;font-size:12px}.h146-system span{font-size:10px;color:#d0ddd9}#hotelComputer146 h2{font-size:17px;line-height:1.35;margin:19px 0 14px}#hotelComputer146 dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}#hotelComputer146 dl div{min-width:0}#hotelComputer146 dt{font-size:10px;color:#61716b;margin-bottom:4px}#hotelComputer146 dd{margin:0;font-size:12px;overflow-wrap:anywhere}.h146-total{display:flex;justify-content:space-between;gap:8px;margin:16px 0;padding:12px 0;border-top:1px solid #cdd5d0;border-bottom:1px solid #cdd5d0;font-size:11px}.h146-total strong{font-size:17px}#hotelComputer146 button{color:#193b35;border:1px solid #b7c8c0;background:#fff;border-radius:4px;font-size:12px;line-height:1.45;width:100%;padding:12px;text-align:left;display:flex;align-items:center;gap:10px;margin-top:9px}#hotelComputer146 button:hover{background:#e2eee8;border-color:#43846b}#hotelComputer146 svg{width:18px;height:18px;flex-shrink:0}.h146-choice span{font-size:11px;color:#617b72;align-self:flex-start;margin-top:2px}.h146-feedback{font-size:14px;line-height:1.6;color:#284c3e}.h146-result>strong{font-size:40px;color:#22644f}.h146-result small{font-size:16px}.h146-result p{font-size:13px;line-height:1.6}
-#hotelGuest146{left:26px;bottom:26px;width:420px;max-width:45%;background:#152e2cE8;border-left:3px solid #d7b566;color:white;padding:16px 20px;border-radius:3px}#hotelGuest146 strong{font-size:12px;color:#dfc38a}#hotelGuest146 p{font-size:16px;line-height:1.5;margin:7px 0 0}
-#hotelPrompt146{bottom:110px;left:50%;transform:translateX(-50%);padding:14px 20px;background:#183f35F5;border:1px solid #d3b66e;border-radius:5px;display:flex;align-items:center;gap:12px;color:#fff;font-size:14px}#hotelPrompt146 svg{width:20px;height:20px}
-@media(max-height:850px){#hotelComputer146{top:100px;bottom:16px}#hotelComputer146 h2{margin-top:13px}.h146-total{margin:10px 0;padding:9px 0}#hotelComputer146 button{padding:10px;font-size:11px}#hotelGuest146 p{font-size:14px}}
+body.hotel146-active :is(#skillHud,#aim,header,#leftTools,#rightTools,#missionMenuButton,#fpToggle,#sectorNav,#missionIconBtn,#controlsIconBtn,#cameraBtn,#sectorShortcuts,#challengeHud41,#staffPrompt){display:none!important}
+
+/* Match the PC workshop's light palette without changing the shared challenge UI. */
+body.hotel146-active {
+  --h146-ink:#1d1d1f;
+  --h146-muted:#56565d;
+  --h146-rule:#d9d9de;
+  --h146-blue:#0067d9;
+  --h146-soft-blue:#e8f2ff;
+  --h146-card:linear-gradient(150deg,#fffffffa,#f3f3f6f7);
+  --h146-shadow:0 14px 35px #181b2540,inset 0 1px 0 #fff;
+  --h146-guest-slot:clamp(88px,21dvh,136px);
+}
+#hotelTop146,#hotelComputer146,#hotelGuest146,#hotelPrompt146 {
+  position:fixed;z-index:85;box-sizing:border-box;letter-spacing:0;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif!important;
+}
+body.hotel146-active :is(#hotelTop146,#hotelComputer146,#hotelGuest146),
+body.hotel146-active.liquid-lens-ready :is(#hotelTop146,#hotelComputer146,#hotelGuest146) {
+  color-scheme:light;color:var(--h146-ink)!important;background:var(--h146-card)!important;
+  border:1px solid var(--h146-rule)!important;border-radius:18px!important;
+  box-shadow:var(--h146-shadow)!important;text-shadow:none!important;
+  -webkit-backdrop-filter:blur(9px)!important;backdrop-filter:blur(9px)!important;
+}
+body.hotel146-active :is(#hotelTop146,#hotelComputer146,#hotelGuest146,#hotelPrompt146)[hidden],
+#hotelPrompt146[hidden]{display:none!important}
+#hotelTop146 {
+  top:16px;left:20px;right:20px;min-height:52px;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 14px;
+}
+#hotelTop146>div {margin-right:auto;min-width:0}
+body.hotel146-active #hotelTop146 strong {
+  display:block;color:var(--h146-ink)!important;font-size:15px;line-height:1.15;font-weight:680;letter-spacing:-.025em;text-transform:none
+}
+body.hotel146-active #hotelTop146 span {
+  display:block;font-size:11px;color:var(--h146-muted)!important;line-height:1.2;margin-top:3px;
+}
+#hotelTop146 progress {
+  width:clamp(44px,10vw,120px);height:7px;border:0;flex:none;accent-color:var(--h146-blue);
+}
+#hotelTop146 output {font-size:13px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+#hotelTop146 button {width:40px;min-width:40px;min-height:40px;padding:0;display:grid;place-items:center;flex:none}
+#hotelTop146 svg {width:18px;height:18px}
+
+#hotelComputer146 {
+  top:88px;bottom:20px;right:20px;width:min(410px,42vw);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.h146-system {
+  display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none;
+  padding:15px 17px;background:#f5f5f8;border-bottom:1px solid var(--h146-rule);font-size:15px;
+}
+.h146-system span {font-size:12px;color:var(--h146-muted);text-align:right}
+.h146-scroll {
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#a5a5ad transparent;padding:14px 16px 17px;
+}
+.h146-scroll:focus-visible {outline:2px solid var(--h146-blue);outline-offset:-3px}
+#hotelComputer146 h2 {font-size:20px;line-height:1.24;letter-spacing:-.025em;margin:0 0 13px}
+#hotelComputer146 dl {
+  margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;
+  padding:12px;border:1px solid var(--h146-rule);border-radius:12px;background:#fff9;
+}
+#hotelComputer146 dt {font-size:11px;color:var(--h146-muted);margin-bottom:3px}
+#hotelComputer146 dd {margin:0;font-size:13px;overflow-wrap:anywhere}
+.h146-total {
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  margin:10px 0;padding:8px 1px 10px;border-bottom:1px solid var(--h146-rule);
+  font-size:12px;color:var(--h146-muted);
+}
+.h146-total strong {font-size:18px;color:var(--h146-ink);font-variant-numeric:tabular-nums}
+body.hotel146-active :is(#hotelComputer146,#hotelTop146) button {
+  color:var(--h146-ink)!important;border:1px solid #cbccd2!important;
+  background:linear-gradient(#fffffffa,#f2f2f5f2)!important;border-radius:11px!important;
+  box-shadow:0 1px 2px #20212a16,inset 0 1px 0 #fff!important;
+  font-weight:620;text-shadow:none!important;
+}
+#hotelComputer146 button {
+  font-size:13px;line-height:1.38;width:100%;min-height:44px;padding:9px 10px;
+  text-align:left;display:flex;align-items:center;gap:9px;margin-top:8px;
+}
+body.hotel146-active :is(#hotelComputer146,#hotelTop146) button:is(:hover,:active) {
+  border-color:#7baeeb!important;background:var(--h146-soft-blue)!important;color:#084b99!important;filter:none;
+}
+body.hotel146-active #hotelComputer146 button.h146-primary {
+  color:white!important;background:var(--h146-blue)!important;border-color:#005cc3!important;
+  box-shadow:0 1px 2px #0051b13b,inset 0 1px 0 #ffffff24!important;
+}
+body.hotel146-active #hotelComputer146 button.h146-primary:is(:hover,:active) {background:#0058bd!important;filter:none}
+body.hotel146-active :is(#hotelComputer146,#hotelTop146) button:focus-visible {
+  outline:2px solid var(--h146-blue)!important;outline-offset:2px;
+}
+#hotelComputer146 svg {width:18px;height:18px;flex:none}
+.h146-choice span {
+  display:grid;place-items:center;min-width:22px;height:22px;border-radius:6px;
+  font-size:11px;font-weight:700;color:#084b99;background:var(--h146-soft-blue);flex:none;
+}
+.h146-feedback {font-size:14px;line-height:1.5;color:var(--h146-ink)}
+.h146-result>strong {font-size:38px;line-height:1.16;color:#176538;font-variant-numeric:tabular-nums}
+.h146-result small {font-size:16px;color:var(--h146-muted)}
+.h146-result p {font-size:13px;line-height:1.46}
+
+#hotelGuest146 {left:20px;bottom:20px;width:420px;max-width:44vw;padding:13px 16px;overflow:auto}
+body.hotel146-active #hotelGuest146 strong {font-size:13px;color:var(--h146-muted)!important}
+body.hotel146-active #hotelGuest146 p {font-size:15px;line-height:1.42;margin:5px 0 0;color:var(--h146-ink)!important;text-shadow:none!important}
+#hotelPrompt146 {
+  bottom:110px;left:50%;transform:translateX(-50%);padding:10px 16px;min-height:44px;
+  background:linear-gradient(165deg,#1383ff,#0067d9);border:1px solid #b7dbff;border-radius:999px;
+  display:flex;align-items:center;gap:9px;color:#fff;font-size:14px;font-weight:650;
+  box-shadow:0 3px 13px #10346266,inset 0 1px 0 #ffffff75;
+}
+#hotelPrompt146:enabled:hover {background:linear-gradient(165deg,#0878ef,#0058bd)}
+#hotelPrompt146:focus-visible {outline:3px solid #fff;outline-offset:3px}
+#hotelPrompt146 svg {width:19px;height:19px}
+@media (max-width:850px) {
+  #hotelTop146 {top:68px;left:12px;right:12px;height:54px}
+  #hotelComputer146 {top:136px;bottom:var(--h146-guest-slot);left:12px;right:12px;width:auto}
+  #hotelGuest146 {left:12px;right:12px;bottom:10px;width:auto;max-width:none;max-height:calc(var(--h146-guest-slot) - 20px);padding:8px 13px}
+  body.hotel146-active #hotelGuest146 p {font-size:13px}
+  .h146-system {padding:10px 14px}
+}
+@media (max-width:450px) {
+  #hotelTop146 {gap:5px;padding-inline:8px}
+  body.hotel146-active #hotelTop146 strong {font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.hotel146-active #hotelTop146 span {font-size:10px}
+  #hotelTop146 button {width:33px;min-width:33px;min-height:38px}
+  #hotelTop146 progress {display:none}
+  #hotelTop146 output {font-size:11px}
+  #hotelComputer146 h2 {font-size:17px}
+  .h146-scroll {padding-inline:12px}
+}
+@media (max-width:850px) and (max-height:490px) and (orientation:landscape) {
+  #hotelComputer146 {left:auto;bottom:10px;width:60vw}
+  #hotelGuest146 {right:auto;max-width:34vw;max-height:calc(100dvh - 144px)}
+}
+@media (forced-colors:active) {
+  body.hotel146-active :is(#hotelTop146,#hotelComputer146,#hotelGuest146,#hotelComputer146 button,#hotelTop146 button),
+  body.hotel146-active.liquid-lens-ready :is(#hotelTop146,#hotelComputer146,#hotelGuest146),#hotelPrompt146 {
+    color:CanvasText!important;background:Canvas!important;border:1px solid CanvasText!important;box-shadow:none!important;backdrop-filter:none!important;
+  }
+  body.hotel146-active :is(#hotelTop146,#hotelGuest146) :is(strong,span,p),
+  body.hotel146-active #hotelComputer146 button.h146-primary {color:CanvasText!important}
+  body.hotel146-active :is(#hotelComputer146,#hotelTop146) button:focus-visible,#hotelPrompt146:focus-visible {outline-color:Highlight!important}
+}
