@@ -120,7 +120,7 @@ const Network40=(()=>{
  function visit(){if(!ready||blocked())return;places.network40={label:'IT: server room',p:[entrance[0],C[1]+PHYSICS.radii[1]+.02,extent[3]+1.8],scaledPlayer:true,yaw:0};teleport('network40');state.radius=2.1;state.pitch=.15;updateCamera(0,true);}
  async function init(){try{ui();room=await G.load('room');rackModel=await G.load('rack');consoleModel=await G.load('console');build();obstacles();ready=true;if(new URLSearchParams(location.search).get('challenge')==='network')visit();}catch(e){error=e.message;console.error('Network challenge:',e);}}
  function crowdObstacles(){return ready?[[[extent[0],extent[1]],[extent[2],extent[1]],[extent[2],extent[3]],[extent[0],extent[3]]]]:[];}
- return {init,draw,update,visit,repairPose,constrainCamera,crowdObstacles,get repairing(){return !!s.repair;},snapshot:()=>({ready,error,inside,...structuredClone(s),alarm:s.phase!=='complete',entrance,swing:structuredClone(swing),rackScale,racks,computer,computerApproach,extent,nearest:nearest(),atComputer:atComputer(),leds:racks.map((_,r)=>Array.from({length:50},(_,p)=>game.led(r,p)))}),test:{game,loosePosition}};
+ return {init,draw,update,visit,repairPose,constrainCamera,crowdObstacles,get inside(){return inside;},get repairing(){return !!s.repair;},snapshot:()=>({ready,error,inside,...structuredClone(s),alarm:s.phase!=='complete',entrance,swing:structuredClone(swing),rackScale,racks,computer,computerApproach,extent,nearest:nearest(),atComputer:atComputer(),leds:racks.map((_,r)=>Array.from({length:50},(_,p)=>game.led(r,p)))}),test:{game,loosePosition}};
 })();
 window.Network40=Network40;
 {

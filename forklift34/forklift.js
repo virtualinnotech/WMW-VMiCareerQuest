@@ -140,7 +140,7 @@ const Forklift34 = (() => {
   }
   function enter() {
     if(!near()||blockedUI()||window.Farming36?.mounted)return;
-    f.saved={firstPerson:state.firstPerson,radius:state.radius,orbitYaw:state.orbitYaw,pitch:state.pitch,ghost:state.ghost};
+    f.venueStand=[...player.position];f.saved={firstPerson:state.firstPerson,radius:state.radius,orbitYaw:state.orbitYaw,pitch:state.pitch,ghost:state.ghost};
     f.mounted=true;state.overview=null;state.ghost=false;state.firstPerson=false;state.radius=2.6;state.orbitYaw=0;state.pitch=.12;
     f.beaconTime=0;clearPracticeArea();window.Crowd?.invalidate();
     keys.clear();controls.clear();seatPlayer();canvas.focus();updateUI();
@@ -154,10 +154,10 @@ const Forklift34 = (() => {
       if(Math.hypot(q.position[0]-x,q.position[2]-z)<.02)return q.position;
     }return null;
   }
-  function exit() {
+  function exit(toVenue=false) {
     if(!f.mounted)return;
-    if(Math.abs(f.speed)>.05){toast('Stop before exiting the forklift.');return;}
-    const p=exitPosition();if(!p){toast('Both exits are blocked. Move to clear floor.');return;}
+    if(toVenue!==true&&Math.abs(f.speed)>.05){toast('Stop before exiting the forklift.');return;}
+    const p=toVenue===true?f.venueStand:exitPosition();if(!p){toast('Both exits are blocked. Move to clear floor.');return;}f.speed=0;
     f.mounted=false;reopenArea();Object.assign(state,f.saved);player.position=p;player.vy=0;player.walkAmount=0;
     keys.clear();controls.clear();updateCamera(0,true);updateUI();
   }

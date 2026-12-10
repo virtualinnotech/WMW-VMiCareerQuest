@@ -40,7 +40,7 @@ const ChallengeEntry38=(()=>{
   ready=true;update();const entry=new URLSearchParams(location.search).get('entry');if(entries[entry])visit(entry);
  }
  window.addEventListener('keydown',e=>{if(e.key.toLowerCase()!=='t'||!nearby()||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)begin();},true);
- return {init,update,begin,nearby,visit,snapshot:()=>({ready,active,entries})};
+ return {init,update,begin,nearby,visit,leaveAmbulance(){Ambulance35.reset();active=null;$('ambulanceResult35').hidden=true;visit('ambulance');},snapshot:()=>({ready,active,entries})};
 })();
 window.ChallengeEntry38=ChallengeEntry38;
 {

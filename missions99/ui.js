@@ -86,7 +86,7 @@ window.MissionUI99=(()=>{
   const code=window.Journey166?.prettyCode;
   note(code?'Your progress is saved under your journey code '+code+', so you can continue on any computer. Your answers are not sent to employers.':'Your answers stay in this browser on this device. They are not sent to employers.','m99-privacy');if(!store.storageOK)note('Browser storage is unavailable. Keep this page open to retain your progress.','m99-error');
  }
- function open(){if(employerModeParams()||blockedAlert.open)return;if(travelBlocked()){showBlocked();return;}home();show();}
+ function open(){if(employerModeParams()||blockedAlert.open||document.body.hasAttribute('data-challenge-return41'))return;if(travelBlocked()){showBlocked();return;}home();show();}
  function boothList(m){return [...shippedBooths.values()].filter(r=>r.industry===m.industry).map(r=>({id:r.id,name:r.name,industry:r.industry}));}
  function travelBlocked(){return !!(window.Rivian147?.mounted||window.Hotel146?.active||window.Hibachi145?.active||window.FarmScene63?.active||window.Forklift34?.mounted||window.Ambulance35?.mounted||window.Farming36?.mounted||window.Robotics37?.active||window.Crane39?.active||window.MRI42?.active||window.Welding43?.active||window.Drone44?.mission||window.PCChallenge66?.active);}
  function nearBooth(id){const r=shippedBooths.get(id);if(!r||state.overview||window.FarmScene63?.active)return false;const a=(window.Crowd?.representatives()||[]).find(a=>a.boothId===id),p=a?.position||shipmentApproach(r)?.point;return !!p&&Math.abs(player.position[1]-p[1])<1.5&&Math.hypot(player.position[0]-p[0],player.position[2]-p[2])<=1.4;}
