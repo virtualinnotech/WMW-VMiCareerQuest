@@ -20,7 +20,7 @@ window.Journey166=(()=>{
  let journey=null;try{journey=JSON.parse(store.get(LOCAL)||'null');if(!journey?.code)journey=null;}catch(e){journey=null;}
  // Nothing is saved until the student has confirmed who they are (ready), so a
  // computer never overwrites a journey continued somewhere else since.
- let venueReady=false,playSession=null;
+ let venueReady=false,enteredVenue=false,playSession=null;
  const PLAY_TIME_NOTICE='Fair organizers can see your progress and how long the game stays open.';
  const PLAY_PREFIX='mcqPlay166:',PLAY_API='/api/journey/playtime',PLAY_CHECKPOINT=30000,PLAY_RETENTION=60*864e5;
  const playOutbox=new Map(),playRequests=new Set();
@@ -119,7 +119,7 @@ window.Journey166=(()=>{
   (card.querySelector('input')||card.querySelector('.primary'))?.focus();
  }
  function hide(){if(!overlay||overlay.hidden)return;overlay.hidden=true;if(active){active=false;state.paused=pausedBefore;keys.clear();lastTime=performance.now();}canvas.focus();}
- function done(){hide();const next=onDone;onDone=null;next?.();}
+ function done(){hide();enteredVenue=true;renderChip();const next=onDone;onDone=null;next?.();}
  function form(fields,submitLabel,onsubmit,back){
   const error=h('p',{class:'j-error',role:'alert'});
   const submit=h('button',{type:'submit',class:'j-btn primary'},submitLabel);
@@ -191,10 +191,14 @@ window.Journey166=(()=>{
  }
  // Returning students skip the tour; a new journey gets it.
  function finishSetup(returning){if(returning)store.set(KEYS.tour,'1');finished=false;ready=!!journey;startPlay();queue(500);done();}
+ // A returning student is adopted before the loading screen/intro releases
+ // the simulation. Opening the reminder there records that startup pause as
+ // its restore state, and Keep playing can then re-pause an already live game.
+ const canOpenPanel=()=>enteredVenue&&!window.Loading155?.blocked&&!document.getElementById('home179')&&!state.paused;
  // leaving: opened as the tab closes, behind the browser's "Leave site?" box,
  // whose own wording can't be changed.
  function panel(leaving){
-  if(!journey)return;
+  if(!journey||(!active&&!canOpenPanel()))return;
   const head=leaving===true?[h('p',{class:'j-eyebrow'},'Leaving?'),h('h2',{},'Take your code with you'),codeBox(),
    h('p',{class:'j-warn'},'Write it down or take a photo before you go. Without your code, your progress may be lost.')]
    :[h('p',{class:'j-eyebrow'},'Your journey'),h('h2',{},journey.firstName+' '+journey.lastInitial+'.'),codeBox()];
@@ -241,7 +245,7 @@ window.Journey166=(()=>{
   chip=h('button',{id:'journeyChip166',type:'button',title:'Your journey code',onclick:()=>panel(),hidden:true});
   document.body.append(overlay,chip);
  }
- function renderChip(){if(!chip)return;chip.hidden=!journey;if(!journey)return;chip.replaceChildren(h('i',{'aria-hidden':'true'}),'Code '+pretty(journey.code));chip.dataset.status=status;chip.setAttribute('aria-label','Your journey code '+pretty(journey.code)+'. '+statusText());}
+ function renderChip(){if(!chip)return;chip.hidden=!journey||!enteredVenue;if(!journey)return;chip.replaceChildren(h('i',{'aria-hidden':'true'}),'Code '+pretty(journey.code));chip.dataset.status=status;chip.setAttribute('aria-label','Your journey code '+pretty(journey.code)+'. '+statusText());}
 
  // ---- start-up and leaving ----
  StudentProgress99.subscribe(()=>queue());
@@ -254,7 +258,7 @@ window.Journey166=(()=>{
  // nothing else open, at most every two minutes.
  let remindedAt=-Infinity;
  document.addEventListener('mouseout',e=>{
-  if(e.relatedTarget||e.clientY>8||e.buttons||!journey||!ready||finished||active||skip())return;
+  if(e.relatedTarget||e.clientY>8||e.buttons||!journey||!ready||finished||active||skip()||!canOpenPanel())return;
   if(document.body.classList.contains('tour-running')||window.MissionUI99?.active||window.StudentRewards100?.active||window.BoothMedia162?.active)return;
   if(performance.now()-remindedAt<120000)return;remindedAt=performance.now();panel(true);
  });
@@ -288,7 +292,7 @@ window.Journey166=(()=>{
   // page, the student already started or resumed a journey there.
   begin(next){
    if(skip()){next();return;}venueReady=true;ensureUI();renderChip();
-   if(window.Home179&&!Home179.skipped){const before=state.paused;state.paused=true;Home179.done.then(r=>{state.paused=before;keys.clear();lastTime=performance.now();startPlay();if(r?.welcome)toast(r.welcome);next();});return;}
+   if(window.Home179&&!Home179.skipped){const before=state.paused;state.paused=true;Home179.done.then(r=>{state.paused=before;keys.clear();lastTime=performance.now();enteredVenue=true;renderChip();startPlay();if(r?.welcome)toast(r.welcome);next();});return;}
    onDone=next;if(journey)welcomeBack();else choose();
   },
   get local(){return journey?{...journey}:null;},
