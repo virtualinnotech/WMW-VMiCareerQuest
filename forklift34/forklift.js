@@ -9,6 +9,10 @@ const Forklift34 = (() => {
   const CHASSIS={minX:-.426,maxX:.426,minZ:-.911,maxZ:.865};
   const GUARD={minX:-.4314,maxX:.4314,minZ:.790,maxZ:.980,maxLift:.7064,bottom:.0654};
   const PALLET={halfX:.24,halfZ:.285,height:.27,underside:.065};
+  const TINE_CENTERS=[-.17957,.17957],TINE_WIDTH=.08215;
+  // Low horizontal blades on the GLB, including the thinner beveled ends.
+  // The vertical heels live at the carriage and cannot enter fork openings.
+  const TINE_SPANS=[[.980,1.716,.00496,.04696],[1.716,1.79112,.00496,.03148]];
   const LEVELS=[0,.325,.65], DELIVERY_TARGET=3, MAX_LIFT=1.53;
   const RACK={halfX:.476,front:.392,back:.427,postX:.428,postFront:-.350,postBack:.389,height:1.198};
   const CARGO=[
@@ -586,25 +590,42 @@ const Forklift34 = (() => {
     halfX:load.halfX??PALLET.halfX,halfZ:load.halfZ??PALLET.halfZ,lo:floorHeightAt(x,z)+y,hi:floorHeightAt(x,z)+y+load.height});
   const overlapsHeight=(a,b)=>a.lo<b.hi-.004&&b.lo<a.hi-.004;
   const solids=()=>[...pallets.filter(p=>!p.spill&&(!f.carrying||p!==pallet)),...posts];
-  function truckVolumes(x,z,yaw){
+  function truckVolumes(x,z,yaw,lift=f.lift){
     const floorY=floorHeightAt(x,z);
     function truckPart(b,lo,hi){
       const q=local((b.maxX+b.minX)*SCALE/2,(b.maxZ+b.minZ)*SCALE/2,yaw);
       return {x:x+q[0],z:z+q[1],yaw,halfX:(b.maxX-b.minX)*SCALE/2,halfZ:(b.maxZ-b.minZ)*SCALE/2,lo:floorY+lo,hi:floorY+hi};
     }
-    const chassis=truckPart(CHASSIS,0,.415),guard=truckPart(GUARD,(f.lift+GUARD.bottom)*SCALE,(f.lift+GUARD.maxLift)*SCALE);
+    const chassis=truckPart(CHASSIS,0,.415),guard=truckPart(GUARD,(lift+GUARD.bottom)*SCALE,(lift+GUARD.maxLift)*SCALE);
     const offset=f.carrying?local(...f.loadOffset,yaw):null;
-    const carried=offset?volume(pallet,x+offset[0],z+offset[1],yaw+f.loadYaw,loadBase(x+offset[0],z+offset[1],f.lift,floorY)):null;
-    return [chassis,guard,carried];
+    const carried=offset?volume(pallet,x+offset[0],z+offset[1],yaw+f.loadYaw,loadBase(x+offset[0],z+offset[1],lift,floorY)):null;
+    const tines=TINE_CENTERS.flatMap((center,tine)=>TINE_SPANS.map(([minZ,maxZ,low,high])=>({
+      ...truckPart({minX:center-TINE_WIDTH/2,maxX:center+TINE_WIDTH/2,minZ,maxZ},(lift+low)*SCALE,(lift+high)*SCALE),tine
+    })));
+    return [chassis,guard,carried,...tines];
   }
   const penetration=(a,b)=>a&&b&&overlapsHeight(a,b)?boxOverlap(a,b):0;
-  function palletOverlap(x,z,yaw,push){
-    const truck=truckVolumes(x,z,yaw);
+  function forkTargets(load,box){
+    if(load.halfX!==undefined)return [box]; // rack posts/rear tie members
+    // Actual pallet solid layers: three wood runners leave two tunnels.
+    // The upper boards and boxes are solid at their own heights, not across
+    // the empty spaces where an aligned fork is meant to slide.
+    const runners=[-.219,0,.219].map(x=>{
+      const v=local(x,0,box.yaw);
+      return {...box,x:box.x+v[0],z:box.z+v[1],halfX:.020,halfZ:.280,lo:box.lo+.001,hi:box.lo+.061};
+    });
+    return [...runners,{...box,lo:box.lo+.063}];
+  }
+  function palletOverlap(x,z,yaw,push,lift=f.lift){
+    const nearby=solids().filter(o=>(o.x-x)**2+(o.z-z)**2<=1.70**2);
+    if(!nearby.length)return 0;
+    const truck=truckVolumes(x,z,yaw,lift);
     let collision=0;
-    for(const obstacle of solids()){
-      if(Math.hypot(obstacle.x-x,obstacle.z-z)>1.70)continue;
+    for(const obstacle of nearby){
       const b=obstacle===push?.load?push.box:volume(obstacle);
-      for(const a of truck)collision=Math.max(collision,penetration(a,b));
+      for(let i=0;i<3;i++)collision=Math.max(collision,penetration(truck[i],b));
+      for(const target of forkTargets(obstacle,b))for(let i=3;i<truck.length;i++)
+        collision=Math.max(collision,penetration(truck[i],target));
     }
     return collision;
   }
@@ -626,31 +647,43 @@ const Forklift34 = (() => {
   }
   function pushCandidate(x,z,yaw){
     if(f.carrying)return null;
-    const before=truckVolumes(f.x,f.z,f.yaw).slice(0,2),after=truckVolumes(x,z,yaw).slice(0,2);
+    // Staged shelf cargo (even at rack level 0) moves only when forked.
+    const nearby=pallets.filter(load=>!load.spill&&!load.rack&&Math.abs(load.y)<=.005&&(load.x-x)**2+(load.z-z)**2<=1.28**2);
+    if(!nearby.length)return null;
+    const before=truckVolumes(f.x,f.z,f.yaw),after=truckVolumes(x,z,yaw);
     let contact;
-    for(const load of pallets){
-      // Staged shelf cargo (even at rack level 0) moves only when forked.
-      if(load.spill||load.rack||Math.abs(load.y)>.005||Math.hypot(load.x-x,load.z-z)>1.25)continue;
-      const box=volume(load);
+    for(const load of nearby){
+      const box=volume(load),targets=forkTargets(load,box);
       for(let i=0;i<after.length;i++){
-        const a=after[i],b=before[i],old=penetration(b,box),depth=penetration(a,box);
-        if(depth<=old+1e-5||depth<=(contact?.depth??0))continue;
-        const n=contactNormal(a,box),vx=a.x-b.x,vz=a.z-b.z,drive=vx*n[0]+vz*n[1];
-        if(drive<=1e-5)continue;
-        contact={load,box,a,b,n,depth,drive};
+        const a=after[i],b=before[i];
+        if(!a)continue;
+        for(const part of i<3?[box]:targets){
+          const old=penetration(b,part),depth=penetration(a,part);
+          if(depth<=old+1e-5||depth<=(contact?.depth??0))continue;
+          const n=contactNormal(a,part);
+          // Track the same point on the blade across the steering step.
+          // Its tip can be traveling sideways even when the chassis nose
+          // travels forward, and a corner hit applies a turning lever.
+          const d=local(part.x-a.x,part.z-a.z,-a.yaw);
+          const at=[clamp(d[0],-a.halfX,a.halfX),clamp(d[1],-a.halfZ,a.halfZ)];
+          const q=local(...at,a.yaw),p=local(...at,b.yaw);
+          const point=[a.x+q[0],a.z+q[1]],dx=point[0]-b.x-p[0],dz=point[1]-b.z-p[1];
+          const drive=dx*n[0]+dz*n[1];
+          if(drive<=1e-5)continue;
+          contact={load,box,point,n,depth,drive,tine:i>=3};
+        }
       }
     }
     if(!contact)return null;
-    const {load,box,b,n,depth,drive}=contact;
-    const t=[-n[1],n[0]],offset=clamp((b.x-load.x)*t[0]+(b.z-load.z)*t[1],-.30,.30);
-    // Translation follows the impact. An off-center nudge can pivot the load
-    // slightly, but solid obstacle checks can reject either motion.
-    const distance=clamp(Math.max(depth+.002,drive*.9),0,.065);
-    const nx=load.x+n[0]*distance,nz=load.z+n[1]*distance;
-    if(!insideArea(nx,nz,-.34)||!NAV.freeSegment(f.grid,load.x,load.z,nx,nz))return null;
-    const twist=clamp(-offset*drive*.62,-.018,.018);
-    const bystanders=solids().filter(other=>other!==load&&Math.hypot(other.x-nx,other.z-nz)<1.1);
+    const {load,box,point,n,depth,drive,tine}=contact;
+    const t=[-n[1],n[0]],offset=clamp((point[0]-load.x)*t[0]+(point[1]-load.z)*t[1],-.30,.30);
+    const twist=clamp(offset*drive*(tine?4.5:1.5),-.025,.025);
+    const bystanders=solids().filter(other=>other!==load&&Math.hypot(other.x-load.x,other.z-load.z)<1.1);
     for(const rot of [load.yaw+twist,load.yaw]){
+      // The extra millimeters allow the near corner to rotate in place.
+      const distance=clamp(Math.max(depth+.002,drive*.9)+Math.abs(rot-load.yaw)*.30,0,.065);
+      const nx=load.x+n[0]*distance,nz=load.z+n[1]*distance;
+      if(!insideArea(nx,nz,-.34)||!NAV.freeSegment(f.grid,load.x,load.z,nx,nz))continue;
       const moved=volume(load,nx,nz,rot,0);
       if(bystanders.some(other=>{
         const o=volume(other);
@@ -708,13 +741,21 @@ const Forklift34 = (() => {
   function findPickup(currentY,proposedY){
     let best=null;
     for(const a of pallets){
-      if(a.spill||Math.hypot(a.x-f.x,a.z-f.z)>1.2)continue;
+      if(a.spill||Math.hypot(a.x-f.x,a.z-f.z)>1.23)continue;
       const at=floorHeightAt(a.x,a.z)+a.y+PALLET.underside;
       if(currentY>at+.010||proposedY<at-.008)continue;
-      const depth=insertion(a);
-      if(Math.max(...depth)<.031)continue;
+      const depth=insertion(a),sideways=Math.abs(Math.sin(angle(f.yaw-a.yaw)))>.24;
+      if(Math.max(...depth)<.031){
+        if(!sideways)continue;
+        // A sideways tip can catch the outer lip without ever passing through
+        // a solid runner. Only recognize this when actually at the wood.
+        const edge=volume(a);
+        for(const blade of truckVolumes(f.x,f.z,f.yaw).slice(3))
+          if(boxOverlap({...blade,halfX:blade.halfX+.018,halfZ:blade.halfZ+.018},edge)>.002)depth[blade.tine]=Math.max(depth[blade.tine],.031);
+        if(Math.max(...depth)<.031)continue;
+      }
       const score=depth[0]+depth[1]-Math.abs(at-proposedY)*4;
-      if(!best||score>best.score)best={a,depth,score};
+      if(!best||score>best.score)best={a,depth,score,sideways};
     }
     return best;
   }
@@ -753,18 +794,241 @@ const Forklift34 = (() => {
     Object.assign(load,{y:0,rack:null,level:0});f.carrying=false;f.loadName=null;f.loadWeight=0;
     updateBay(load);
   }
-  function spill(load){
-    load.bay=null;load.spill={age:0,sign:load.id%2?1:-1};
+  // This is a small, deterministic simulation of just four loose objects on
+  // a tilted pallet, not a second world physics system. Venue units are 0.3m
+  // per model meter, so gravity in scene coordinates is about 2.94 units/s².
+  const SPILL_STEP=1/60, SPILL_GRAVITY=2.94;
+  const cargoPiece=(a,i)=>({x:i%2?.104:-.104,z:i<2?-.122:.122,h:(a.height-.085)*(i%2?.86:1)});
+  const smoothStep=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+  function spillUphill(load,depth){
+    const reach=.938*SCALE,end=1.7911*SCALE;
+    let weight=0,x=0,z=0;
+    // Locate the part of each tine that actually lies beneath the deck.
+    // The more inserted tine contributes more, even when the truck is angled.
+    [-.1795,.1795].forEach((offset,i)=>{
+      if((depth?.[i]??0)<.006)return;
+      const sides=[reach,end].map(y=>{
+        const p=local(offset*SCALE,y);return local(f.x+p[0]-load.x,f.z+p[1]-load.z,-load.yaw);
+      });
+      let low=0,high=1;
+      for(let k=0;k<2;k++){
+        const h=k===0?PALLET.halfX:PALLET.halfZ,d=sides[1][k]-sides[0][k],a=sides[0][k];
+        if(Math.abs(d)<1e-6){if(Math.abs(a)>h)return;continue;}
+        const u=(-h-a)/d,v=(h-a)/d;low=Math.max(low,Math.min(u,v));high=Math.min(high,Math.max(u,v));
+      }
+      if(high<=low)return;
+      const w=depth[i],t=(low+high)*.5;
+      x+=(sides[0][0]+(sides[1][0]-sides[0][0])*t)*w;
+      z+=(sides[0][1]+(sides[1][1]-sides[0][1])*t)*w;weight+=w;
+    });
+    if(weight){x/=weight;z/=weight;}
+    if(Math.hypot(x,z)<.035)[x,z]=local(f.x-load.x,f.z-load.z,-load.yaw);
+    const length=Math.hypot(x,z);
+    return length>.001?[x/length,z/length]:[0,-1];
+  }
+  function spillRotation(ax,az,rotation){
+    const c=Math.cos(rotation),n=Math.sin(rotation),t=1-c,k=ax*az*t;
+    return [c+ax*ax*t,az*n,k,0,-az*n,c,ax*n,0,k,-ax*n,c+az*az*t,0,0,0,0,1];
+  }
+  function spillPose(s){
+    const m=spillRotation(s.ax,s.az,s.tilt);
+    const x=Math.abs(s.uphill[0])>.001?-Math.sign(s.uphill[0])*PALLET.halfX:0;
+    const z=Math.abs(s.uphill[1])>.001?-Math.sign(s.uphill[1])*PALLET.halfZ:0;
+    // Rotate about the low edge/corner (not the deck center). Its height is the
+    // floor or its shelf; the forked edge visibly rises on the other side.
+    const p=tp(m,x,0,z);m[12]=x-p[0];m[13]=-p[1];m[14]=z-p[2];
+    return m;
+  }
+  function spill(load,depth=insertion(load)){
+    if(load.spill)return;
+    const uphill=spillUphill(load,depth),extent=2*(Math.abs(uphill[0])*PALLET.halfX+Math.abs(uphill[1])*PALLET.halfZ);
+    const nextShelf=load.rack&&LEVELS[load.level+1];
+    // A full lower rack bay jams under the next beam before the deck can
+    // flip through it. The top shelf and free floor have room to tip.
+    const clearRise=nextShelf?Math.max(.014,nextShelf-load.y-load.height-.019):extent;
+    const peak=clamp(Math.asin(clamp(clearRise/extent,0,1)),.022,.63);
+    const floorY=floorHeightAt(load.x,load.z)+load.y;
+    const supports=racks.filter(r=>Math.hypot(r.x-load.x,r.z-load.z)<1.60).map(r=>{
+      const localFloor=floorHeightAt(r.x,r.z)-floorY;
+      return {x:r.x,z:r.z,yaw:r.yaw,decks:LEVELS.slice(1).map(y=>localFloor+y)};
+    });
+    const blockers=posts.filter(r=>Math.hypot(r.x-load.x,r.z-load.z)<1.50).map(r=>{
+      const bottom=floorHeightAt(r.x,r.z)+r.y-floorY;
+      return {...r,bottom,top:bottom+r.height};
+    });
+    load.bay=null;
+    load.spill={age:0,lag:0,tilt:0,peak,uphill,startedX:f.x,startedZ:f.z,ax:-uphill[1],az:uphill[0],supports,blockers,
+      ground:-load.y,pieces:Array.from({length:4},(_,i)=>{
+        const p=cargoPiece(load,i);return {...p,slotX:p.x,slotZ:p.z,y:.088+p.h/2,angle:0,ax:-uphill[1],az:uphill[0],
+          vx:0,vy:0,vz:0,slide:0,spin:0,mode:'deck',impact:0,restClock:0,index:i,hx:load.type==='drums'?.095:.101,hz:load.type==='drums'?.095:.114};
+      })};
     countDeliveries();f.speed=0;f.bumps++;
-    sayStatus('Load tipped. Back up, then slide both forks farther in.',6);
+    sayStatus(nextShelf&&peak<.25?'Load jammed under the shelf. Lower the forks and back up.':'Load tipped. Back up, then slide both forks farther in.',6);
+  }
+  function deckHeightAt(s,x,z){
+    const m=s.board??spillPose(s),o=tp(m,0,.088,0);
+    // The deck itself is a plane, with measured limits in its own frame.
+    // Catch an item landing back on the wood after hitting another carton.
+    const dx=x-o[0],dz=z-o[2],dy=-(m[4]*dx+m[6]*dz)/m[5];
+    if(Math.abs(m[0]*dx+m[1]*dy+m[2]*dz)>PALLET.halfX+.010||
+       Math.abs(m[8]*dx+m[9]*dy+m[10]*dz)>PALLET.halfZ+.010)return null;
+    return o[1]+dy;
+  }
+  function spillSupport(a,s,p,x,z,previousBottom){
+    let u=s.ground;
+    const deck=deckHeightAt(s,x,z);
+    if(deck!==null&&deck<=previousBottom+.025&&deck>u)u=deck;
+    const q=local(x,z,a.yaw),xx=a.x+q[0],zz=a.z+q[1];
+    for(const r of s.supports){
+      const [side,depth]=local(xx-r.x,zz-r.z,-r.yaw);
+      if(Math.abs(side)>RACK.halfX-.055||depth<-RACK.front+.045||depth>RACK.back-.047)continue;
+      for(const deck of r.decks)if(deck<=previousBottom+.021&&deck>u)u=deck;
+    }
+    return u;
+  }
+  function spillTouchesPost(a,s,p,x,z,y,hy){
+    const q=local(x,z,a.yaw),xx=a.x+q[0],zz=a.z+q[1];
+    if(!insideArea(xx,zz,-.045))return true;
+    const deck=p.mode==='deck'?null:deckHeightAt(s,x,z);
+    if(deck!==null&&y-hy<deck-.025&&y+hy>deck-.094)return true;
+    for(const r of s.blockers){
+      if(y+hy<r.bottom||y-hy>r.top)continue;
+      const d=local(xx-r.x,zz-r.z,-r.yaw),pad=.072;
+      if(Math.abs(d[0])<r.halfX+pad&&Math.abs(d[1])<r.halfZ+pad)return true;
+    }
+    return false;
+  }
+  function pieceBottom(p,mat){
+    return Math.abs(mat[1])*p.hx+Math.abs(mat[5])*p.h/2+Math.abs(mat[9])*p.hz;
+  }
+  function separateSpillPieces(a,s){
+    const loose=s.pieces.filter(p=>p.mode!=='deck');
+    if(loose.length<2)return;
+    const ext=p=>{
+      const m=spillRotation(p.ax,p.az,p.angle);
+      return [0,1,2].map(i=>Math.abs(m[i])*p.hx+Math.abs(m[i+4])*p.h*.5+Math.abs(m[i+8])*p.hz);
+    };
+    const extents=loose.map(ext);
+    function nudge(p,d,k,by){
+      const x=p.x+d[0]*by,z=p.z+d[1]*by;
+      if(spillTouchesPost(a,s,p,x,z,p.y,k[1]))return false;
+      if(p.mode==='rest'||p.mode==='settle'){
+        const prior=p.y-k[1],support=spillSupport(a,s,p,x,z,prior);
+        if(prior-support>.025){p.mode='fall';p.vy=0;p.impact=1;}
+      }
+      p.x=x;p.z=z;return true;
+    }
+    // Only four objects. A few bounded pair passes keep settled cartons from
+    // visibly stacking inside one another without a global rigid-body engine.
+    for(let pass=0;pass<3;pass++)for(let i=0;i<loose.length;i++)for(let j=i+1;j<loose.length;j++){
+      const p=loose[i],q=loose[j],e=extents[i],k=extents[j];
+      if(Math.abs(p.y-q.y)>e[1]+k[1]-.005)continue;
+      const dx=q.x-p.x,dz=q.z-p.z,ox=e[0]+k[0]-Math.abs(dx),oz=e[2]+k[2]-Math.abs(dz);
+      if(Math.min(ox,oz)<.004)continue;
+      const xAxis=ox<oz,dir=xAxis?[Math.sign(dx)||1,0]:[0,Math.sign(dz)||1],away=dir.map(v=>-v);
+      const separation=Math.min(.105,(xAxis?ox:oz)+.0015),pRest=p.mode==='rest',qRest=q.mode==='rest';
+      const share=pRest!==qRest?(pRest?.08:.92):.5;
+      const left=nudge(p,away,e,separation*share),right=nudge(q,dir,k,separation*(1-share));
+      if(!left&&right)nudge(q,dir,k,separation*share);
+      if(left&&!right)nudge(p,away,e,separation*(1-share));
+      if(!left&&!right)continue;
+      const force=(p.vx-q.vx)*dir[0]+(p.vz-q.vz)*dir[1];
+      if(force>.015){
+        const impulse=force*.42;
+        p.vx-=dir[0]*impulse;p.vz-=dir[1]*impulse;
+        q.vx+=dir[0]*impulse;q.vz+=dir[1]*impulse;
+      }
+    }
+  }
+  function simulateSpill(a,s,dt){
+    s.age+=dt;
+    const rampRise=smoothStep(s.age/.37),rampReturn=smoothStep((s.age-1.14)/.47);
+    s.tilt=s.peak*rampRise*(1-rampReturn);
+    const board=s.board=spillPose(s),ux=s.uphill[0],uz=s.uphill[1];
+    for(const p of s.pieces){
+      if(p.mode==='rest')continue;
+      if(p.mode==='deck'){
+        const grip=.145+.025*p.index;
+        p.slide=Math.max(0,p.slide+(SPILL_GRAVITY*(Math.sin(s.tilt)-grip*Math.cos(s.tilt)))*dt);
+        const nextX=p.slotX-ux*p.slide*dt,nextZ=p.slotZ-uz*p.slide*dt;
+        const next=tp(board,nextX,.088+p.h/2,nextZ);
+        if(spillTouchesPost(a,s,p,next[0],next[2],next[1],p.h/2)){
+          // A rack upright catches the load; it cannot disappear into the steel.
+          p.slide=0;
+        }else{
+          p.slotX=nextX;p.slotZ=nextZ;
+        }
+        [p.x,p.y,p.z]=tp(board,p.slotX,.088+p.h/2,p.slotZ);p.angle=s.tilt;
+        if(Math.abs(p.slotX)>PALLET.halfX+.016||Math.abs(p.slotZ)>PALLET.halfZ+.016){
+          p.mode='fall';
+          // The velocity is tangent to the ramp; a slight deterministic
+          // sideways spread keeps all four loose items from falling in sync.
+          const spread=(-uz*cargoPiece(a,p.index).x+ux*cargoPiece(a,p.index).z)*1.03+(p.index-1.5)*.028,linear=p.slide*Math.cos(s.tilt);
+          p.vx=-ux*linear-uz*spread;p.vz=-uz*linear+ux*spread;p.vy=-p.slide*Math.sin(s.tilt);
+          p.spin=2.9+p.index*.51+p.slide*1.42;
+        }
+        continue;
+      }
+      const prior=spillRotation(p.ax,p.az,p.angle),previousBottom=p.y-pieceBottom(p,prior);
+      if(p.mode==='settle'){
+        // Permit a damped slide/roll, then lay a box flat on whichever
+        // face hit. A cylinder with sideways momentum finishes on its side.
+        const blend=Math.min(1,dt*6);
+        p.angle+=(p.target-p.angle)*blend;
+        p.ax+=(p.landX-p.ax)*blend;p.az+=(p.landZ-p.az)*blend;
+        const orient=Math.hypot(p.ax,p.az)||1;p.ax/=orient;p.az/=orient;
+        p.vx*=Math.exp(-dt*(a.type==='drums'?3.6:9.0));p.vz*=Math.exp(-dt*(a.type==='drums'?3.6:9.0));
+        p.restClock+=dt;
+      }else{
+        p.angle+=p.spin*dt;p.vy-=SPILL_GRAVITY*dt;
+      }
+      const mat=spillRotation(p.ax,p.az,p.angle),hy=pieceBottom(p,mat);
+      const x=p.x+p.vx*dt,z=p.z+p.vz*dt;
+      if(spillTouchesPost(a,s,p,x,z,p.y,hy)){p.vx*=-.24;p.vz*=-.24;p.spin*=.46;}
+      else{p.x=x;p.z=z;}
+      const base=spillSupport(a,s,p,p.x,p.z,previousBottom);
+      if(p.mode==='settle'){
+        if(previousBottom-base>.026){p.mode='fall';p.vy=0;}
+        else{
+          p.y=base+hy;
+          if(p.restClock>.56&&Math.hypot(p.vx,p.vz)<.045){
+            p.angle=p.target;p.ax=p.landX;p.az=p.landZ;
+            p.y=base+pieceBottom(p,spillRotation(p.ax,p.az,p.angle));
+            p.mode='rest';
+          }
+        }
+      }
+      if(p.mode==='fall'){
+        p.y+=p.vy*dt;
+        if(p.y-hy>base)continue;
+        p.y=base+hy;p.vx*=.61;p.vz*=.61;
+        if(!p.impact&&p.vy<-.57){p.vy*=-.20;p.spin*=.64;p.impact++;continue;}
+        p.mode='settle';p.vy=0;p.restClock=0;
+        p.target=(a.type==='drums'?Math.round((p.angle-Math.PI/2)/Math.PI)*Math.PI+Math.PI/2:Math.round(p.angle/(Math.PI/2))*(Math.PI/2));
+        p.landX=Math.abs(p.ax)>Math.abs(p.az)?Math.sign(p.ax):0;
+        p.landZ=p.landX?0:Math.sign(p.az)||1;
+      }
+    }
+    separateSpillPieces(a,s);
   }
   function recoverSpills(dt){
+    dt=Math.max(0,Math.min(dt,.1));
     for(const a of pallets){
-      if(!a.spill)continue;
-      a.spill.age+=dt;
-      if(a.spill.age<2.3||Math.hypot(f.x-a.x,f.z-a.z)<1.05)continue;
-      // Restore the spill where it happened, not on top of another load that
-      // may now occupy its original shelf. The car has already backed clear.
+      const s=a.spill;if(!s)continue;
+      if(s.age>1.64&&s.pieces.every(p=>p.mode==='rest'||p.mode==='deck')){
+        s.age+=dt;s.lag=0;
+      }else{
+        s.lag+=dt;
+        while(s.lag>=SPILL_STEP){s.lag-=SPILL_STEP;simulateSpill(a,s,SPILL_STEP);}
+      }
+      if(s.age<2.35||Math.hypot(f.x-a.x,f.z-a.z)<1.05||Math.hypot(f.x-s.startedX,f.z-s.startedZ)<.25)continue;
+      if(s.pieces.some(p=>p.mode==='fall'||p.mode==='settle')&&s.age<4.2)continue;
+      if(!f.mounted&&Math.hypot(player.position[0]-a.x,player.position[2]-a.z)<.65)continue;
+      const spot=volume(a);
+      if(solids().some(b=>Math.hypot(a.x-b.x,a.z-b.z)<.85&&penetration(spot,volume(b))>.004)||
+        truckVolumes(f.x,f.z,f.yaw).some(b=>penetration(spot,b)>.004))continue;
+      // Training reset: restore this load in its existing position only once
+      // the driver has retreated and nothing else occupies the space.
       a.spill=null;
     }
   }
@@ -772,10 +1036,11 @@ const Forklift34 = (() => {
     if(f.status!=='ready')return;
     if(f.mounted){f.beaconTime=(f.beaconTime+Math.max(0,Math.min(dt,.1)))%1;clearPracticeArea();}
     if(f.mounted&&(state.overview||Math.hypot(player.position[0]-f.x,player.position[2]-f.z)>2)){f.speed=0;exit();return;}
-    if(f.mounted&&!blockedUI()){
+    const uiBlocked=blockedUI();
+    if(!uiBlocked)recoverSpills(dt);
+    if(f.mounted&&!uiBlocked){
       dt=Math.max(0,Math.min(dt,.05));if(!f.delivered)f.seconds+=dt;
       if(f.statusMessage&&f.seconds>statusesUntil)f.statusMessage='';
-      recoverSpills(dt);
       const has=k=>controls.has(k)||keys.has(k);
       const drive=(has('w')||has('arrowup')?1:0)-(has('s')||has('arrowdown')?1:0);
       const turn=(has('a')||has('arrowleft')?1:0)-(has('d')||has('arrowright')?1:0);
@@ -815,8 +1080,8 @@ const Forklift34 = (() => {
       if(lifting>0&&!f.carrying){
         const candidate=findPickup(forkTop,nextTop);
         if(candidate){
-          const {a,depth}=candidate,needed=.14+a.kg/540*.115;
-          if(Math.min(...depth)<needed||Math.abs(depth[0]-depth[1])>.11){spill(a);}
+          const {a,depth,sideways}=candidate,needed=.14+a.kg/540*.115;
+          if(sideways||Math.min(...depth)<needed||Math.abs(depth[0]-depth[1])>.11){spill(a,depth);}
           else{
             pallet=a;f.carrying=true;f.loadWeight=a.kg;f.loadName=a.name;
             f.loadOffset=local(a.x-f.x,a.z-f.z,-f.yaw);f.loadYaw=angle(a.yaw-f.yaw);
@@ -824,6 +1089,7 @@ const Forklift34 = (() => {
           }
         }
       }
+      if(!f.carrying&&next!==f.lift&&palletOverlap(f.x,f.z,f.yaw,null,next)>Math.max(1e-6,palletOverlap(f.x,f.z,f.yaw)))next=f.lift;
       if(f.carrying){
         const q=local(...f.loadOffset),cx=f.x+q[0],cz=f.z+q[1],rot=f.yaw+f.loadYaw;
         const rack=racks.find(r=>Math.hypot(r.x-cx,r.z-cz)<.32);
@@ -1034,11 +1300,10 @@ const Forklift34 = (() => {
     }
     for(const a of pallets){
         const floorY=floorHeightAt(a.x,a.z);
-        if(!sphereVisible([a.x,floorY+a.y+.14,a.z],.85,planes))continue;
+        const spill=a.spill;
+        if(!sphereVisible([a.x,floorY+a.y+.14,a.z],spill?1.65:.85,planes))continue;
         const base=transform([a.x,floorY+a.y,a.z],[1,1,1],0,a.yaw);
-        const spill=a.spill,progress=spill?clamp(spill.age/.62,0,1):0;
-        const tilt=spill?progress*.42*spill.sign:0,c=Math.cos(tilt),n=Math.sin(tilt);
-        const rb=spill?mm(base,[c,n,0,0,-n,c,0,0,0,0,1,0,.040*progress*spill.sign,.065*progress,0,1]):base;
+        const rb=spill?mm(base,spillPose(spill)):base;
         const crate=woodAndCases();
         for(const mesh of crate)drawBatch(mesh,rb);
         if(!spill&&a.type!=='drums')continue;
@@ -1046,19 +1311,21 @@ const Forklift34 = (() => {
           if(spill||a.type==='drums')return warehouseBatch('wood',woodDeck);
           return warehouseBatch('pallet-'+a.name,add=>{
             woodDeck(add);
-            for(let i=0;i<4;i++)productBox(a,[i%2?.104:-.104,.088,i<2?-.122:.122],(a.height-.085)*(i%2?.86:1),add);
+            for(let i=0;i<4;i++){
+              const p=cargoPiece(a,i);productBox(a,[p.x,.088,p.z],p.h,add);
+            }
           });
         }
         for(let i=0;i<4;i++){
-          const x=i%2?.104:-.104,z=i<2?-.122:.122;
-          const decay=spill?clamp((spill.age-.16)/.65,0,1):0;
-          const move=spill?[(i%2?.104:-.104)+spill.sign*decay*(.18+.07*i),Math.max(.03,a.y+.075-Math.pow(decay,2)*(a.y+.078))-a.y,z-.21*decay]:[x,.088,z];
-          const item=spill?base:rb,h=(a.height-.085)*(i%2?.86:1);
+          const p=spill?spill.pieces[i]:cargoPiece(a,i),h=p.h;
+          const move=[0,-h/2,0],item=spill?
+            mm(mm(base,transform([p.x,p.y,p.z])),spillRotation(p.ax,p.az,p.angle)):
+            mm(rb,transform([p.x,.088+h/2,p.z]));
           if(a.type==='drums'){
             if(!drum)drum=new NetworkScene40.Mesh([1,1,1,1]).tube([[0,-.5,0],[0,.5,0]],.50).build();
-            drawBatch(drum,mm(item,transform([move[0],move[1]+h/2,move[2]],[.19,h,.19])),false,a.color);
-            for(const y of [.20,.80])drawBatch(drum,mm(item,transform([move[0],move[1]+h*y,move[2]],[.198,.013,.198])),false,[.70,.76,.80,1]);
-            drawBatch(drum,mm(item,transform([move[0],move[1]+h*.98,move[2]],[.19,.012,.19])),false,[.14,.22,.30,1]);
+            drawBatch(drum,mm(item,transform([0,0,0],[.19,h,.19])),false,a.color);
+            for(const y of [.20,.80])drawBatch(drum,mm(item,transform([0,h*(y-.5),0],[.198,.013,.198])),false,[.70,.76,.80,1]);
+            drawBatch(drum,mm(item,transform([0,h*.48,0],[.19,.012,.19])),false,[.14,.22,.30,1]);
           }else productBox(a,move,h,(p,d,c)=>box(item,p,d,c));
         }
     }
@@ -1143,7 +1410,7 @@ const Forklift34 = (() => {
   return {init,update,draw,visit,enter,exit,reset,seatedPose,seatedScale,invalidate,crowdObstacles,clearPracticeArea,
     blocksWalker,
     get mounted(){return f.mounted;},get shelfModel(){return shelfAsset?{bytes:shelfAsset.bytes,triangles:shelfAsset.triangles,vertices:shelfAsset.vertices,draws:shelfAsset.batches.length}:null;},snapshot:()=>({...f,model:!!f.model,grid:undefined,saved:undefined,pallet:pallet&&{...pallet},pallets:pallets.map(a=>({...a})),bays:bays.map(b=>({...b})),racks:racks.map(r=>({...r})),destination,origin}),
-    test:{state:f,controls,socket,near,local,forkContact,insideArea,beaconLit,seatFit,palletOverlap,palletTravel,pushCandidate,fenceSections,warehousePlan,insertion,dropSpot,findPickup,cushion:CUSHION,guard:GUARD}};
+    test:{state:f,controls,socket,near,local,forkContact,insideArea,beaconLit,seatFit,gripTargets,palletOverlap,palletTravel,pushCandidate,truckVolumes,forkTargets,fenceSections,warehousePlan,insertion,dropSpot,findPickup,cushion:CUSHION,guard:GUARD}};
 })();
 window.Forklift34=Forklift34;
 

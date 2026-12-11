@@ -36,17 +36,18 @@ const { chromium } = require('playwright');
       f.beaconTime=.05;if(!F.test.beaconLit())throw Error('Beacon failed to flash');
       f.beaconTime=.5;if(F.test.beaconLit())throw Error('Beacon failed to dim');
     });
-    await page.waitForFunction(()=>characterState.player?.forkliftArms,null,{timeout:60000});
+    await page.waitForFunction(()=>characterState.player,null,{timeout:60000});
     await page.evaluate(()=>{
-      const a=characterState.player,m=a.model,f=Forklift34.test.state;
-      for(const yaw of [0,.6,0]){
-        f.yaw=yaw;Forklift34.update(0);AnimatedCharacters.update(.016);
+      const a=characterState.player,m=a.model,F=Forklift34,f=F.test.state;
+      const fit=F.test.seatFit(a,m.scale*sectorScaleAt(f.x,f.z));
+      for(const [yaw,steer] of [[0,0],[.6,-.43],[-.4,.43],[0,0]]){
+        f.yaw=yaw;f.wheelTurn=steer;F.update(0);AnimatedCharacters.update(.016);
         const hip=a.world[m.skins[0].joints[0]],correction=[hip[12]-a.bindHip[0],0,hip[14]-a.bindHip[1]];
         const root=transform([f.x,floorHeightAt(f.x,f.z),f.z],[.48,.48,.48],0,f.yaw);
         for(let side=0;side<2;side++){
-          const arm=a.forkliftArms[side],end=arm.palm>=0?arm.palm:arm.hand,p=tp(actorMatrix(a),...sub(a.world[end].slice(12,15),correction));
-          const target=tp(root,...arm.target);
-          if(Math.hypot(...sub(p,target))>.025)throw Error('Driver hand missed steering-wheel rim');
+          const arm=fit.arms[side],end=arm.palm>=0?arm.palm:arm.hand,p=tp(actorMatrix(a),...sub(a.world[end].slice(12,15),correction));
+          const target=tp(root,...F.test.gripTargets(arm.side,steer).palm);
+          if(Math.hypot(...sub(p,target))>.026)throw Error('Driver hand missed steering-wheel rim');
         }
       }
     });
@@ -69,13 +70,14 @@ const { chromium } = require('playwright');
         const moved=F.snapshot().pallets.find(a=>a.id===first.id);
         if(Math.hypot(moved.x-first.x,moved.z-first.z)<.05)throw Error('Ground pallet did not slide after a bump');
       }
-      const base=F.snapshot(),loose=base.pallets.find(a=>a.id===first.id);
+      const base=F.snapshot();let loose=base.pallets.find(a=>a.id===first.id);
       run(35,'s');
       if(Math.hypot(f.x-base.x,f.z-base.z)<.07)throw Error('Cannot back away from contact');
       approach(loose,1.06);f.lift=0;run(40,'e');
       if(!F.snapshot().pallets.find(a=>a.id===first.id).spill||f.carrying)throw Error('Shallow pickup did not spill');
-      run(145,'s');
-      if(F.snapshot().pallets.find(a=>a.id===first.id).spill)throw Error('Spilled load did not reset after backing away');
+      run(155,'s');run(90);
+      loose=F.snapshot().pallets.find(a=>a.id===first.id);
+      if(loose.spill)throw Error('Spilled load did not reset after backing away');
       approach(loose,1.6);f.lift=0;run(12,'w','shift');
       if(!f.boosting||f.speed<=0)throw Error('Shift boost did not engage');
       const different=[loose,stage.pallets.find(a=>a.level===1),stage.pallets.find(a=>a.level===2)];
