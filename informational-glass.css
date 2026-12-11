@@ -955,38 +955,113 @@ body:is([data-challenge41],[data-challenge-return41]) #hubRouteStatus {display:n
  body #hubDialog #hubFollowRoute:not([hidden]) {background:ButtonFace!important;color:ButtonText!important;}
 }
 
-/* Forklift driving controls sit above the camera/industry navigation, not
-   in front of the windshield. Keep glass edges without warping text. */
+/* Forklift: larger, readable rings and a visible, named controls toggle.
+   Keep the drawer between the challenge header and the venue navigation. */
+body[data-challenge41="forklift"] {
+ --forklift-gauge-size:clamp(64px,8vw,80px);
+ --forklift-drawer-bottom:calc(150px + env(safe-area-inset-bottom));
+}
+body[data-challenge41="forklift"] #challengeHud41 {
+ border-color:#d5ecffc7!important;
+ background:linear-gradient(152deg,#365a78f5,#1b3551f5)!important;
+ padding:11px 15px 9px;
+ text-shadow:none!important;
+ backdrop-filter:blur(8px)!important;
+}
+body[data-challenge41="forklift"]:not([data-challenge-complete41]) #challengeHud41 {width:min(555px,calc(100vw - 28px));}
+body[data-challenge41="forklift"][data-challenge-complete41] #challengeHud41 {
+ top:14px;bottom:auto;width:min(400px,calc(100vw - 28px));
+}
+body[data-challenge41="forklift"] #challengeHud41 header strong {
+ flex:1;min-width:0;font-size:clamp(16px,2.2vw,19px);line-height:1.2;color:#fff;
+}
+body[data-challenge41="forklift"] #challengeHud41 button[data-controls] {
+ display:inline-flex;justify-content:center;gap:6px;width:auto;min-height:44px;height:auto;
+ padding:0 11px!important;border-radius:13px!important;font-size:14px;font-weight:750;
+}
+body[data-challenge41="forklift"] #challengeHud41 button[data-controls] span:first-child {font-size:17px;line-height:1;}
+#challengeHud41 :is(.forklift-control-label41,.forklift-keys41)[hidden] {display:none!important;}
+body[data-challenge41="forklift"] #challengeHud41 .challenge-meters {margin:3px 0 7px;gap:6px;}
+body[data-challenge41="forklift"] #challengeHud41 .challenge-meter svg {
+ width:var(--forklift-gauge-size);height:var(--forklift-gauge-size);
+}
+body[data-challenge41="forklift"] #challengeHud41 .challenge-meter text {
+ fill:#fff;font-size:13.25px;font-weight:800;font-variant-numeric:tabular-nums;
+}
+body[data-challenge41="forklift"] #challengeHud41 .challenge-meter small {
+ color:#fff;font-size:clamp(13px,2.2vw,15px);font-weight:700;
+}
+body[data-challenge41="forklift"] #challengeHud41 footer > span {
+ color:#fff;font-size:clamp(16px,2.25vw,18px);font-weight:650;
+ line-height:1.3;max-height:none;overflow:visible;min-width:0;text-shadow:none;
+}
+body[data-challenge41="forklift"] #challengeHud41 .challenge-actions:empty {display:none;}
+body[data-challenge41="forklift"] #challengeHud41 .forklift-keys41:not([hidden]) {
+ display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;
+ margin-top:8px;padding-top:7px;border-top:1px solid #dbf0ff5c;
+ color:#f4f9ff;font:650 clamp(12px,1.75vw,14px)/1.28 var(--info-frost-font);
+}
+body #challengeHud41 .forklift-keys41 span {white-space:nowrap;}
+body :is(#challengeHud41 .forklift-keys41,#forkliftPanel34) kbd {
+ display:inline-flex;align-items:center;justify-content:center;min-width:1.2em;
+ padding:2px 4px;border:1px solid #d3eaff9e;border-radius:5px;
+ background:#182e45;color:#fff;font:750 .94em/1.1 ui-monospace,monospace;
+ white-space:nowrap;
+}
 body.challenge-controls41[data-challenge41="forklift"] #forkliftPanel34[data-mounted="true"]:not([hidden]) {
- top:auto!important;bottom:calc(max(146px,env(safe-area-inset-bottom)) + 2px)!important;
- width:min(560px,calc(100vw - 24px))!important;
- max-height:min(44dvh,calc(100dvh - 160px))!important;
+ top:auto!important;bottom:var(--forklift-drawer-bottom)!important;
+ width:min(540px,calc(100vw - 24px))!important;
+ max-height:max(44px,min(310px,calc(100dvh - var(--forklift-hud-end,268px) - var(--forklift-drawer-bottom) - 12px)))!important;
  box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
  scrollbar-width:thin;scrollbar-color:#c8e5f6a8 transparent;
  color:#fff!important;background:linear-gradient(150deg,#263f56fa,#13283ef2)!important;
  -webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important;
- text-shadow:none!important;padding:10px 12px!important;
+ text-shadow:none!important;padding:11px 12px!important;
 }
-body.challenge-controls41[data-challenge41="forklift"] #forkliftPanel34 summary {
- font-size:clamp(15px,2.1vw,18px);font-weight:750;color:#fff;
+body #forkliftPanel34 #forkliftControlsTitle34 {
+ margin:0;color:#fff;font:750 clamp(16px,2.2vw,19px)/1.25 var(--info-frost-font);
 }
-body #forkliftPanel34 #forkliftInstruction34 {margin:5px 0 3px;font:700 clamp(14px,2vw,16px)/1.35 var(--info-frost-font);color:#fff;}
-body #forkliftPanel34 #forkliftStatus34 {margin:4px 0 7px;font-size:13px;color:#e0eef8;font-variant-numeric:tabular-nums;}
-body #forkliftPanel34 .buttonRow {margin:4px 0;}
-body #forkliftPanel34 .buttonRow button {flex:1 1 auto;}
+body #forkliftPanel34 .forklift-key-hint34 {
+ margin:3px 0 9px;color:#e9f5ff;font:600 clamp(13px,1.9vw,15px)/1.3 var(--info-frost-font);
+}
+body #forkliftPanel34 .forklift-drive-grid34 {
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;
+}
+body #forkliftPanel34 .buttonRow {
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px;
+}
 body #forkliftPanel34 button {
- min-height:38px;font-size:clamp(13px,2vw,15px);font-weight:650;
- background:#1e4668!important;color:#fff!important;text-shadow:none!important;
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;
+ min-height:44px;padding:5px 7px;font-size:clamp(13px,1.9vw,15px);font-weight:700;line-height:1.2;
+ background:#1d4568!important;color:#fff!important;text-shadow:none!important;
 }
-body #forkliftPanel34 #forkliftRelease34 {background:#005cad!important;}
-body #forkliftPanel34 button[data-forklift] {touch-action:none;}
-@media (max-width:760px) {
- body.challenge-controls41[data-challenge41="forklift"] #forkliftPanel34[data-mounted="true"]:not([hidden]) {bottom:calc(147px + env(safe-area-inset-bottom))!important;}
+body #forkliftPanel34 button:active {background:#115b8a!important;}
+body #forkliftPanel34 button[data-forklift] {touch-action:none;flex-direction:column;flex-wrap:nowrap;gap:3px;}
+@media (max-width:920px) {
+ body[data-challenge41="forklift"] #challengeHud41 {top:68px!important;}
+}
+@media (max-width:470px) {
+ body #forkliftPanel34 .forklift-drive-grid34 {grid-template-columns:repeat(2,minmax(0,1fr));}
+ body[data-challenge41="forklift"] #challengeHud41 {padding:8px 10px;}
+}
+@media (max-height:665px) {
+ body.challenge-controls41[data-challenge41="forklift"] {--forklift-gauge-size:64px;}
+ body.challenge-controls41[data-challenge41="forklift"] #challengeHud41 .forklift-keys41 {display:none;}
+}
+@media (max-height:540px), (max-width:920px) and (max-height:620px) {
+ body[data-challenge41="forklift"] {--forklift-gauge-size:60px;}
+ /* On short screens the controls drawer temporarily takes the meters' space,
+    leaving the named close toggle and all venue navigation reachable. */
+ body.challenge-controls41[data-challenge41="forklift"] #challengeHud41 :is(.challenge-meters,footer) {display:none;}
 }
 @media (forced-colors:active) {
+ body[data-challenge41="forklift"] #challengeHud41,
  body.challenge-controls41[data-challenge41="forklift"] #forkliftPanel34[data-mounted="true"]:not([hidden]) {background:Canvas!important;color:CanvasText!important;}
- body #forkliftPanel34 :is(summary,#forkliftInstruction34,#forkliftStatus34) {color:CanvasText!important;}
- body #forkliftPanel34 :is(button,#forkliftRelease34) {background:ButtonFace!important;color:ButtonText!important;}
+ body #forkliftPanel34 :is(#forkliftControlsTitle34,.forklift-key-hint34),
+ body[data-challenge41="forklift"] #challengeHud41 :is(header strong,footer>span,.challenge-meter small,.forklift-keys41) {color:CanvasText!important;}
+ body[data-challenge41="forklift"] #challengeHud41 .challenge-meter text {fill:CanvasText;}
+ body #forkliftPanel34 button,
+ body :is(#challengeHud41 .forklift-keys41,#forkliftPanel34) kbd {background:ButtonFace!important;color:ButtonText!important;border-color:ButtonText!important;}
 }
 /* A full-size WebGL backdrop is expensive to refract. Retain the clear glass
    rim and use an ordinary blur for this large panel, including on Chromebooks. */

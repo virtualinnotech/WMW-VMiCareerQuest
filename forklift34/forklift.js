@@ -4,10 +4,13 @@ const Forklift34 = (() => {
   const SCALE = .48, NAV = ManufacturingDogNav20;
   // Measured from the supplied GLB, in forklift-local model units.
   const CUSHION={x:.0707,y:.8226,z:-.103,xHalf:.142,zBack:-.246,zFront:.015,canopy:1.4764};
+  // Actual GLB steering rim center, normal and back-to-front direction.
+  const STEERING={center:[.06476,1.01452,.21953],axis:[0,.81422,-.58056],fore:[0,.58056,.81422],radius:.110};
   const CHASSIS={minX:-.426,maxX:.426,minZ:-.911,maxZ:.865};
   const GUARD={minX:-.4314,maxX:.4314,minZ:.790,maxZ:.980,maxLift:.7064,bottom:.0654};
   const PALLET={halfX:.24,halfZ:.285,height:.27,underside:.065};
   const LEVELS=[0,.325,.65], DELIVERY_TARGET=3, MAX_LIFT=1.53;
+  const RACK={halfX:.476,front:.392,back:.427,postX:.428,postFront:-.350,postBack:.389,height:1.198};
   const CARGO=[
     {name:'Produce crates',kg:180,type:'produce',height:.215,color:[.26,.57,.23,1]},
     {name:'Paper cartons',kg:120,type:'boxes',height:.224,color:[.64,.42,.22,1]},
@@ -20,12 +23,12 @@ const Forklift34 = (() => {
   ];
   const seatFits=new WeakMap(), warehouseMeshes=new Map();
   const f = {status: 'waiting', mounted: false, x: 0, z: 0, yaw: 0, speed: 0,
-    lift: 0, distance: 0, steer: 0, carrying: false, delivered: false, seconds: 0,
+    lift: 0, distance: 0, steer: 0, wheelTurn: 0, carrying: false, delivered: false, seconds: 0,
     bumps: 0, bumpTime: 0, deliveredCount:0, deliveryTarget:DELIVERY_TARGET, loadWeight:0, loadName:null, statusMessage:'', model: null, grid: null, saved: null, error: null,
     area: null, points: 0, beaconTime: 0};
   const controls = new Set(), parts = [], textures = [], nodes = [], worlds = [];
   let json, parents, order, pallets=[], racks=[], bays=[], posts=[], pallet, destination, origin, panel, prompt, cube, drum, beacon, loading, groundPaint;
-  let statusesUntil=0;
+  let statusesUntil=0,fenceCache=null;
   const displacedStaff=new Map();
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -41,7 +44,8 @@ const Forklift34 = (() => {
     const b=f.area;return !!b&&x>b[0]-padding&&x<b[2]+padding&&z>b[1]-padding&&z<b[3]+padding;
   }
   function crowdObstacles() {
-    if(!f.mounted||!f.area)return [];
+    if(f.status!=='ready')return [];
+    if(!f.mounted||!f.area)return racks.map(r=>rackOutline(r,.16));
     const [x,z,xx,zz]=f.area,p=.5;
     return [[[x-p,z-p],[xx+p,z-p],[xx+p,zz+p],[x-p,zz+p]]];
   }
@@ -87,12 +91,32 @@ const Forklift34 = (() => {
     const sector = DISCOVERY_LAYOUT.sectors.find(s => s.industry === 'Construction');
     const rectangles = colliders.filter(o => !o.boundary && o.hi[1]>.30 && o.lo[1]<1.1)
       .map(o => [o.lo[0],o.lo[2],o.hi[0],o.hi[2]]);
-    return NAV.build({bounds: [...sector.min,...sector.max], rectangles,
-      polygons: [...shippedBooths.values()].filter(r=>r.industry==='Construction').map(r=>footprint(r,r.placement)),
-      gateReservations: DISCOVERY_LAYOUT.gates.filter(g=>g.industry==='Construction').map(g=>g.keepClear), radius:.91, step:.16});
+    const polygons=[...shippedBooths.values()].filter(r=>r.industry==='Construction').map(r=>footprint(r,r.placement));
+    const gateReservations=DISCOVERY_LAYOUT.gates.filter(g=>g.industry==='Construction').map(g=>g.keepClear);
+    const grid=NAV.build({bounds:[...sector.min,...sector.max],rectangles,polygons,gateReservations,radius:.91,step:.16});
+    // Racks themselves can sit against the curtain: unlike the forklift's
+    // center, they do not need a driver's clearance on their rear side.
+    grid.rackClearance=[...rectangles.map(r=>[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]]),...polygons,
+      ...gateReservations.map(r=>[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]])];
+    return grid;
   }
   const sessionBounds=[35.05,3.85,57.95,24.35];
+  function rackOutline(r,pad=0){
+    return [[-RACK.halfX-pad,-RACK.front-pad],[RACK.halfX+pad,-RACK.front-pad],[RACK.halfX+pad,RACK.back+pad],[-RACK.halfX-pad,RACK.back+pad]].map(([x,z])=>{
+      const [dx,dz]=local(x,z,r.yaw);return [r.x+dx,r.z+dz];
+    });
+  }
+  const outlineBounds=poly=>[
+    Math.min(...poly.map(p=>p[0])),Math.min(...poly.map(p=>p[1])),
+    Math.max(...poly.map(p=>p[0])),Math.max(...poly.map(p=>p[1]))
+  ];
+  const boxesIntersect=(a,b)=>a[0]<b[2]-.001&&a[2]>b[0]+.001&&a[1]<b[3]-.001&&a[3]>b[1]+.001;
   function warehousePlan(g,start){
+    // If a booth has been set directly against one bank, retain a usable
+    // training layout rather than parking a rack or vehicle inside the booth.
+    return planWarehouse(g,start,true)||planWarehouse(g,start,false);
+  }
+  function planWarehouse(g,start,useCorner){
     const [sx,sz]=start;
     const cells=g.valid.map(i=>NAV.point(g,i));
     const positions=[{x:sx,z:sz+1.30,yaw:0,kind:'floor'}];
@@ -118,13 +142,39 @@ const Forklift34 = (() => {
       }
       return null;
     }
-    for(const wish of [[sx-1.90,sz+3.50],[sx-.12,sz+5.45]]){
+    if(useCorner){
+      const [minX,minZ,maxX]=g.bounds;
+      const south=minZ+.61,east=maxX-.65;
+      const eastEnd=east-.78;
+      if(maxX-minX<8)return null;
+      const cornerSpecs=[
+        ...Array.from({length:3},(_,i)=>[eastEnd-2.03+i*1.015,south,Math.PI,'curtain']),
+        ...Array.from({length:3},(_,i)=>[east,south+.941+i*1.015,Math.PI/2,'side'])
+      ];
+      for(const [x,z,yaw,bank] of cornerSpecs){
+        const approach=d=>[x-Math.sin(yaw)*d,z-Math.cos(yaw)*d],entry=approach(1.56);
+        const r={x,z,yaw,bank,entry,kind:'rack',id:'rack-'+(rackPlan.length+1)};
+        const box=outlineBounds(rackOutline(r));
+        if(g.rackClearance?.some(p=>boxesIntersect(box,outlineBounds(p))))continue;
+        if(!NAV.freeSegment(g,...entry,...approach(.7554)))continue;
+        if(Math.hypot(x-sx,z-sz)<1.10)continue;
+        if(used.some(p=>{
+          const a=local(p.x-x,p.z-z,-yaw),b=local(x-p.x,z-p.z,-p.yaw);
+          return Math.abs(a[0])<.71&&a[1]<.43&&a[1]>-1.72||
+            Math.abs(b[0])<.71&&b[1]<.42&&b[1]>-1.72||
+            boxesIntersect(box,outlineBounds(rackOutline(p,.015)));
+        }))continue;
+        rackPlan.push(r);used.push(r);
+      }
+      if(rackPlan.length<4||!rackPlan.some(r=>r.bank==='curtain')||!rackPlan.some(r=>r.bank==='side'))return null;
+    }else for(const wish of [[sx-1.90,sz+3.50],[sx-.12,sz+5.45]]){
       const match=allocate('rack',wish,1.54);
       if(match)rackPlan.push({...match,id:'rack-'+(rackPlan.length+1)});
     }
     for(let i=0;i<DELIVERY_TARGET;i++){
       // Distinct delivery spaces opened before optional bonus loads.
-      const match=allocate('bay',[sx-3.56+i*1.22,sz+8.0],1.13);
+      const wish=useCorner?[sx-1.24+i*1.20,sz+3.68]:[sx-3.56+i*1.22,sz+8.0];
+      const match=allocate('bay',wish,1.13);
       if(match)bayPlan.push({...match,id:i});
     }
     if(rackPlan.length<2||bayPlan.length<DELIVERY_TARGET)return null;
@@ -157,12 +207,31 @@ const Forklift34 = (() => {
       }
     }
     if(used.some(p=>p.entry&&mask[NAV.cell(g,...p.entry)]!==2))return null;
-    const cargo=[...positions.map(p=>({...p,y:0,rack:null,level:0})),...rackPlan.flatMap(r=>LEVELS.map((y,level)=>({x:r.x,z:r.z,y,yaw:r.yaw,rack:r.id,level})))].map((home,i)=>({...CARGO[i],...home,home:{...home},id:i+1,spill:null,bay:null}));
-    const fixed=rackPlan.flatMap(r=>[-.43,.43].flatMap(x=>[-.35,.39].map(z=>{
+    const cargo=[...positions.map(p=>({...p,y:0,rack:null,level:0})),...rackPlan.flatMap(r=>LEVELS.map((y,level)=>({x:r.x,z:r.z,y,yaw:r.yaw,rack:r.id,level})))].map((home,i)=>({...CARGO[i%CARGO.length],...home,home:{...home},id:i+1,spill:null,bay:null}));
+    const fixed=rackPlan.flatMap(r=>[
+      ...[-RACK.postX,RACK.postX].flatMap(x=>[RACK.postFront,RACK.postBack].map(z=>[x,z,.048,.042])),
+      [0,.410,.431,.022],
+    ].map(([x,z,halfX,halfZ])=>{
       const q=local(x,z,r.yaw);
-      return {x:r.x+q[0],z:r.z+q[1],yaw:r.yaw,halfX:.038,halfZ:.038,y:0,height:1.09};
-    })));
-    return {racks:rackPlan,bays:bayPlan,pallets:cargo,posts:fixed,area};
+      return {x:r.x+q[0],z:r.z+q[1],yaw:r.yaw,halfX,halfZ,y:0,height:RACK.height};
+    }));
+    return {racks:rackPlan,bays:bayPlan,pallets:cargo,posts:fixed,area,corner:useCorner};
+  }
+  function splitSteering(positions,indices){
+    // The supplied GLB combines the wheel and chassis. Split only triangles
+    // belonging to the rim, spokes and hub; leave the column/dashboard fixed.
+    const category=new Uint8Array(positions.length/3);
+    for(let i=0;i<category.length;i++){
+      const delta=sub(positions.subarray(i*3,i*3+3),STEERING.center);
+      const axial=dot(delta,STEERING.axis),radius=Math.hypot(delta[0],dot(delta,STEERING.fore));
+      category[i]=radius<.125&&axial<.0145&&(axial>-.029||(axial>-.048&&radius<.0365));
+    }
+    const still=[],wheel=[];
+    for(let i=0;i<indices.length;i+=3){
+      const a=indices[i],b=indices[i+1],c=indices[i+2];
+      (category[a]&&category[b]&&category[c]?wheel:still).push(a,b,c);
+    }
+    return wheel.length===384*3?[[indices.constructor.from(still),false],[indices.constructor.from(wheel),true]]:[[indices,false]];
   }
   async function load() {
     const r = await fetch('./forklift34/forklift.glb');
@@ -183,10 +252,12 @@ const Forklift34 = (() => {
         const normal=a.NORMAL||geometryNormals(a.POSITION,indices), data=new Float32Array(a.POSITION.length*2);
         for(let k=0;k<a.POSITION.length;k+=3)data.set([...a.POSITION.subarray(k,k+3),...normal.subarray(k,k+3)],k*2);
         const mat=j.materials[p.material]||{}, pbr=mat.pbrMetallicRoughness||{};
-        const batch=uploadBatch(data,indices,{uv:a.TEXCOORD_0,color:pbr.baseColorFactor||[1,1,1,1],
+        const opts={uv:a.TEXCOORD_0,color:pbr.baseColorFactor||[1,1,1,1],
           baseTexture:await texture(pbr.baseColorTexture?.index),normalTexture:await texture(mat.normalTexture?.index),
-          rough:.65,metal:.12,doubleSided:mat.doubleSided,animated:true,name:n.name});
-        parts.push({node:i,batch});
+          rough:.65,metal:.12,doubleSided:mat.doubleSided,animated:true,name:n.name};
+        for(const [chunk,steering] of n.name==='Chassis'?splitSteering(a.POSITION,indices):[[indices,false]]){
+          parts.push({node:i,batch:uploadBatch(data,chunk,opts),steering});
+        }
       }
     }
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
@@ -199,23 +270,25 @@ const Forklift34 = (() => {
       // Find a straight, clear initial approach in the same connected floor region.
       let start,plan;
       const candidates=f.grid.valid.map(id=>NAV.point(f.grid,id)).filter(([x,z])=>NAV.freeSegment(f.grid,x,z,x,z+1.6))
-        .sort((p,q)=>Math.hypot(p[0]-56.4,p[1]-5.3)-Math.hypot(q[0]-56.4,q[1]-5.3));
+        .sort((p,q)=>Math.hypot(p[0]-53.8,p[1]-5.84)-Math.hypot(q[0]-53.8,q[1]-5.84));
       // Prefer the familiar practice corner, but test alternatives instead of
       // laying racks or delivery bays across existing booths.
       const tried=[];
       for(const p of candidates){
         if(tried.some(t=>Math.hypot(t[0]-p[0],t[1]-p[1])<1.15))continue;
-        tried.push(p);plan=warehousePlan(f.grid,p);if(plan){start=p;break;}
-        if(tried.length>=16)break;
+        tried.push(p);plan=planWarehouse(f.grid,p,true);if(plan){start=p;break;}
+        if(tried.length>=10)break;
       }
+      if(!start)for(const p of tried){plan=planWarehouse(f.grid,p,false);if(plan){start=p;break;}}
       if(!start)throw Error('The warehouse needs a clear connected practice corner for two racks and three bays.');
       ({pallets,racks,bays,posts}=plan);
       pallet=pallets[0];destination=[bays[0].x,bays[0].z];
-      origin=start; f.x=start[0];f.z=start[1];f.yaw=0;f.speed=0;f.lift=0;f.distance=0;f.steer=0;
-      f.area=plan.area;statusesUntil=0;
+      origin=start; f.x=start[0];f.z=start[1];f.yaw=0;f.speed=0;f.lift=0;f.distance=0;f.steer=0;f.wheelTurn=0;
+      f.area=plan.area;statusesUntil=0;fenceCache=null;
       Object.assign(f,{carrying:false,delivered:false,seconds:0,bumps:0,points:0,beaconTime:0,onPallet:false,
         deliveredCount:0,loadWeight:0,loadName:null,statusMessage:'',boosting:false,status:'ready',error:null});
       if($('forkliftResult34'))$('forkliftResult34').hidden=true;
+      window.Crowd?.invalidate();
       updateUI();
     } catch(e) {f.status='blocked';f.error=e.message;updateUI();}
   }
@@ -257,7 +330,17 @@ const Forklift34 = (() => {
     keys.clear();controls.clear();updateCamera(0,true);updateUI();
   }
   const quaternionMultiply = ([x,y,z,w],[a,b,c,d]) => [w*a+x*d+y*c-z*b,w*b-x*c+y*d+z*a,w*c+x*b-y*a+z*d,w*d-x*a-y*b-z*c];
-  const aroundX=angle=>[Math.sin(angle/2),0,0,Math.cos(angle/2)];
+  const around=(axis,angle)=>[...mul(axis,Math.sin(angle/2)),Math.cos(angle/2)];
+  const aroundX=angle=>around([1,0,0],angle);
+  const rotateVector=(v,axis,angle)=>add(add(mul(v,Math.cos(angle)),mul(cross(axis,v),Math.sin(angle))),mul(axis,dot(axis,v)*(1-Math.cos(angle))));
+  const steerWheel=steer=>steer*.94;
+  function gripTargets(side,steer){
+    const spin=steerWheel(steer),radial=rotateVector([side*.80,-.60*STEERING.fore[1],-.60*STEERING.fore[2]],STEERING.axis,spin);
+    // Across the rim, not down toward the centre or floating above a spoke.
+    const palm=add(add(STEERING.center,mul(radial,STEERING.radius+.002)),mul(STEERING.axis,.018));
+    const fingers=norm(add([-.27*side,-.68,.93],mul(radial,-.18)));
+    return {palm,fingers};
+  }
   const copyPose=n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])],...(n.matrix?{matrix:n.matrix}:{})});
   function seatFit(a,requestedScale) {
     const m=a.model,cached=seatFits.get(m);
@@ -269,8 +352,28 @@ const Forklift34 = (() => {
     const hip=m.skins[0]?.joints[0],h=world[hip];
     // Seat the hips, not the standing origin. Reset to a stable bind-based
     // pose so idle breathing cannot bob the contact point through the seat.
-    const lean=find('Spine');
-    if(lean>=0){delete pose[lean].matrix;pose[lean].rotation=quaternionMultiply(aroundX(m.id==='player_boy'?.68:.52),pose[lean].rotation);}
+    const point=i=>world[i]?.slice(12,15);
+    const turn=(joint,from,to)=>{
+      if(joint<0)return;
+      const inv=CharacterFitting.invert4(world[m.parents.get(joint)]||IDENTITY);
+      const o=tp(inv,0,0,0);
+      from=norm(sub(tp(inv,...from),o));to=norm(sub(tp(inv,...to),o));
+      const d=clamp(dot(from,to),-1,1);
+      if(d>.999999)return;
+      const axis=d<-.99999?norm(cross(from,Math.abs(from[0])<.8?[1,0,0]:[0,1,0])):cross(from,to);
+      delete pose[joint].matrix;
+      pose[joint].rotation=quaternionMultiply(norm([...axis,d<-.99999?0:1+d]),pose[joint].rotation);
+      rebuild();
+    };
+    const spine=find('Spine'),neck=find('Neck'),head=find('Head'),headTop=find('HeadTop_End');
+    const headUp=head>=0&&headTop>=0?norm(sub(point(headTop),point(head))):null;
+    if(spine>=0&&neck>=0){
+      const body=sub(point(neck),point(spine));
+      turn(spine,body,[0,1,.23]);
+    }
+    // Restore the bind head direction so the driver looks through the
+    // windscreen rather than following the chest down toward the controls.
+    if(headUp)turn(head,sub(point(headTop),point(head)),headUp);
     for(const side of ['Left','Right'])for(const [part,angle] of [['UpLeg',Math.PI/2],['Leg',-Math.PI/2]]){
       const i=find(side+part);
       if(i<0)continue;
@@ -305,7 +408,7 @@ const Forklift34 = (() => {
     }
     let scale=requestedScale,anchor,count=0;
     function mountAt(s){
-      anchor=[CUSHION.x*SCALE-(h[12]+m.offset[0])*s,0,CUSHION.z*SCALE-(h[14]+m.offset[2])*s];
+      anchor=[CUSHION.x*SCALE-(h[12]+m.offset[0])*s,0,(CUSHION.z+.033)*SCALE-(h[14]+m.offset[2])*s];
       let lift=-Infinity;count=0;
       for(const point of samples){
         const x=(anchor[0]+(point[0]+m.offset[0])*s)/SCALE,z=(anchor[2]+(point[2]+m.offset[2])*s)/SCALE;
@@ -328,28 +431,75 @@ const Forklift34 = (() => {
       scale*=Math.max(.75,(ceiling-CUSHION.y*SCALE)/(top-CUSHION.y*SCALE));
       top=mountAt(scale);
     }
-    const controls=[
-      {name:'Left',x:.124},{name:'Right',x:.0055}
-    ].map(({name,x})=>({upper:find(name+'Arm'),elbow:find(name+'ForeArm'),palm:find(name+'HandMiddle1')>=0?find(name+'HandMiddle1'):find(name+'HandIndex1'),hand:find(name+'Hand'),target:[x,.975,.148]}));
-    // The world transform is translation + vehicle yaw, so solve steering in
-    // forklift-local coordinates and reuse the fitted pose while it moves.
-    for(const arm of controls){
-      const end=arm.palm>=0?arm.palm:arm.hand;
-      if(arm.upper<0||arm.elbow<0||end<0)continue;
-      const target=arm.target.map((t,i)=>(t*SCALE-anchor[i])/scale-m.offset[i]);
-      for(let iteration=0;iteration<18;iteration++){
-        if(Math.hypot(...sub(world[end].slice(12,15),target))*scale<.003)break;
-        for(const joint of [arm.elbow,arm.upper]){
-          const inv=CharacterFitting.invert4(world[m.parents.get(joint)]||IDENTITY),origin=tp(inv,...world[joint].slice(12,15));
-          const from=norm(sub(tp(inv,...world[end].slice(12,15)),origin)),to=norm(sub(tp(inv,...target),origin));
-          const d=clamp(dot(from,to),-1,1),axis=d<-.99999?norm(cross(from,Math.abs(from[0])<.8?[1,0,0]:[0,1,0])):cross(from,to);
-          delete pose[joint].matrix;
-          pose[joint].rotation=quaternionMultiply(norm([...axis,d<-.99999?0:1+d]),pose[joint].rotation);
+    const controls=[['Left',1],['Right',-1]].map(([name,side])=>{
+      const joints={name,side,upper:find(name+'Arm'),elbow:find(name+'ForeArm'),hand:find(name+'Hand'),
+        palm:find(name+'HandMiddle1'),index:find(name+'HandIndex1'),pinky:find(name+'HandPinky1')};
+      if(joints.palm<0)joints.palm=joints.index;
+      const hi=joints.hand,pi=joints.palm;
+      if(hi>=0&&pi>=0)joints.palmLength=Math.hypot(...sub(point(pi),point(hi)));
+      return joints;
+    });
+    const fit={requestedScale,scale,anchor,pose,arms:controls,contactSamples:count,steering:new Map()};
+    const seatBase=pose.map(copyPose);
+    const solve=steer=>{
+      for(const arm of controls){
+        if(arm.upper<0||arm.elbow<0||!arm.palmLength)continue;
+        const grip=gripTargets(arm.side,steer);
+        const target=grip.palm.map((t,i)=>(t*SCALE-anchor[i])/scale-m.offset[i]);
+        const shoulder=point(arm.upper),upperLength=Math.hypot(...sub(point(arm.elbow),shoulder));
+        const lowerLength=Math.hypot(...sub(point(arm.hand),point(arm.elbow)));
+        const palmDirection=norm(sub(target,shoulder));
+        let fingers=grip.fingers,wrist=sub(target,mul(fingers,arm.palmLength));
+        for(let j=0;j<3&&Math.hypot(...sub(wrist,shoulder))>upperLength+lowerLength;j++){
+          fingers=norm(add(mul(fingers,.54),mul(palmDirection,.46)));
+          wrist=sub(target,mul(fingers,arm.palmLength));
+        }
+        const delta=sub(wrist,shoulder),dir=norm(delta),d=clamp(Math.hypot(...delta),Math.abs(upperLength-lowerLength)+.0001,upperLength+lowerLength-.0001);
+        const along=(upperLength**2+d*d-lowerLength**2)/(2*d);
+        const elbowHint=[arm.side*.52,-1,-.38];
+        const perpendicular=norm(sub(elbowHint,mul(dir,dot(elbowHint,dir))));
+        const elbowGoal=add(mul(dir,along),mul(perpendicular,Math.sqrt(Math.max(0,upperLength**2-along*along))));
+        turn(arm.upper,sub(point(arm.elbow),shoulder),elbowGoal);
+        turn(arm.elbow,sub(point(arm.hand),point(arm.elbow)),sub(add(shoulder,mul(dir,d)),point(arm.elbow)));
+        turn(arm.hand,sub(point(arm.palm),point(arm.hand)),fingers);
+        // The broad side of the palm rests on the wheel. Index/pinky ordering
+        // mirrors the wrist roll instead of rolling one palm upside down.
+        if(arm.index>=0&&arm.pinky>=0){
+          const across=sub(point(arm.index),point(arm.pinky)),from=norm(sub(across,mul(fingers,dot(across,fingers))));
+          const to=mul(norm(cross(STEERING.axis,fingers)),-arm.side);
+          const spin=Math.atan2(dot(fingers,cross(from,to)),dot(from,to));
+          const inv=CharacterFitting.invert4(world[m.parents.get(arm.hand)]||IDENTITY);
+          const localAxis=norm(sub(tp(inv,...fingers),tp(inv,0,0,0)));
+          pose[arm.hand].rotation=quaternionMultiply(around(localAxis,spin),pose[arm.hand].rotation);
           rebuild();
         }
+        // Wrap the fingertips around the rim, rather than leaving open,
+        // flattened palms pointed through the wheel.
+        for(const finger of ['Index','Middle','Ring','Pinky']){
+          const a=find(arm.name+'Hand'+finger+'1'),b=find(arm.name+'Hand'+finger+'2'),c=find(arm.name+'Hand'+finger+'3');
+          if(a<0||b<0)continue;
+          const towardWheel=mul(STEERING.axis,-1);
+          turn(a,sub(point(b),point(a)),add(fingers,mul(towardWheel,.37)));
+          if(c>=0)turn(b,sub(point(c),point(b)),add(fingers,mul(towardWheel,1.12)));
+        }
       }
-    }
-    const fit={requestedScale,scale,anchor,pose,arms:controls,contactSamples:count};seatFits.set(m,fit);return fit;
+    };
+    solve(0);
+    const steeringJoints=controls.flatMap(a=>[a.upper,a.elbow,a.hand,...['Index','Middle','Ring','Pinky'].flatMap(n=>[find(a.name+'Hand'+n+'1'),find(a.name+'Hand'+n+'2')])]).filter(i=>i>=0);
+    fit.steeringJoints=steeringJoints;
+    fit.steering.set(0,steeringJoints.map(i=>pose[i].rotation.slice()));
+    // Only a handful of rig solutions are needed. Interpolate cached arm
+    // poses at render time to keep Chromebook load independent of frame rate.
+    fit.steerAt=step=>{
+      if(!fit.steering.has(step)){
+        const neutral=pose.splice(0,pose.length,...seatBase.map(copyPose));
+        rebuild();solve(step*.1075);
+        fit.steering.set(step,steeringJoints.map(i=>pose[i].rotation.slice()));
+        pose.splice(0,pose.length,...neutral);
+      }
+      return fit.steering.get(step);
+    };
+    seatFits.set(m,fit);return fit;
   }
   function seatPlayer() {
     const a=characterState.player;
@@ -366,8 +516,15 @@ const Forklift34 = (() => {
   function seatedPose(a) {
     if(!f.mounted||!a.player)return;
     const fit=seatFit(a,a.model.scale*sectorScaleAt(f.x,f.z));
-    a.forkliftArms=fit.arms;
     for(let i=0;i<a.pose.length;i++)a.pose[i]=copyPose(fit.pose[i]);
+    const step=clamp(f.wheelTurn/.1075,-4,4),lo=Math.floor(step),blend=step-lo;
+    if(!step)return;
+    const from=fit.steerAt(lo),to=fit.steerAt(Math.ceil(step));
+    fit.steeringJoints.forEach((joint,i)=>{
+      const q=from[i],r=to[i],sign=q.reduce((total,value,k)=>total+value*r[k],0)<0?-1:1;
+      delete a.pose[joint].matrix;
+      a.pose[joint].rotation=norm(q.map((v,k)=>v+(r[k]*sign-v)*blend));
+    });
   }
   function boxOverlap(a,b){
     const [dx,dz]=local(b.x-a.x,b.z-a.z,-a.yaw);
@@ -381,7 +538,7 @@ const Forklift34 = (() => {
     halfX:load.halfX??PALLET.halfX,halfZ:load.halfZ??PALLET.halfZ,lo:floorHeightAt(x,z)+y,hi:floorHeightAt(x,z)+y+load.height});
   const overlapsHeight=(a,b)=>a.lo<b.hi-.004&&b.lo<a.hi-.004;
   const solids=()=>[...pallets.filter(p=>!p.spill&&(!f.carrying||p!==pallet)),...posts];
-  function palletOverlap(x,z,yaw){
+  function truckVolumes(x,z,yaw){
     const floorY=floorHeightAt(x,z);
     function truckPart(b,lo,hi){
       const q=local((b.maxX+b.minX)*SCALE/2,(b.maxZ+b.minZ)*SCALE/2,yaw);
@@ -390,16 +547,74 @@ const Forklift34 = (() => {
     const chassis=truckPart(CHASSIS,0,.415),guard=truckPart(GUARD,(f.lift+GUARD.bottom)*SCALE,(f.lift+GUARD.maxLift)*SCALE);
     const offset=f.carrying?local(...f.loadOffset,yaw):null;
     const carried=offset?volume(pallet,x+offset[0],z+offset[1],yaw+f.loadYaw,loadBase(x+offset[0],z+offset[1],f.lift,floorY)):null;
+    return [chassis,guard,carried];
+  }
+  const penetration=(a,b)=>a&&b&&overlapsHeight(a,b)?boxOverlap(a,b):0;
+  function palletOverlap(x,z,yaw,push){
+    const truck=truckVolumes(x,z,yaw);
     let collision=0;
     for(const obstacle of solids()){
       if(Math.hypot(obstacle.x-x,obstacle.z-z)>1.70)continue;
-      const b=volume(obstacle);
-      for(const a of [chassis,guard,carried])if(a&&overlapsHeight(a,b))collision=Math.max(collision,boxOverlap(a,b));
+      const b=obstacle===push?.load?push.box:volume(obstacle);
+      for(const a of truck)collision=Math.max(collision,penetration(a,b));
     }
     return collision;
   }
+  // Find the nearest separating face and point its normal away from impact.
+  // Use the truck's local displacement at the contact, not its facing alone:
+  // reverse, side impacts and a steering sweep all push the correct way.
+  function contactNormal(a,b){
+    let best=Infinity,normal=null;
+    for(const yaw of [b.yaw,a.yaw])for(const offset of [0,Math.PI/2]){
+      const n=local(1,0,yaw+offset);
+      const reach=t=>{
+        const c=Math.cos(yaw+offset-t.yaw),s=Math.sin(yaw+offset-t.yaw);
+        return t.halfX*Math.abs(c)+t.halfZ*Math.abs(s);
+      };
+      const d=(b.x-a.x)*n[0]+(b.z-a.z)*n[1],depth=reach(a)+reach(b)-Math.abs(d);
+      if(depth<best){best=depth;normal=d<0?n.map(v=>-v):n;}
+    }
+    return normal;
+  }
+  function pushCandidate(x,z,yaw){
+    if(f.carrying)return null;
+    const before=truckVolumes(f.x,f.z,f.yaw).slice(0,2),after=truckVolumes(x,z,yaw).slice(0,2);
+    let contact;
+    for(const load of pallets){
+      // Staged shelf cargo (even at rack level 0) moves only when forked.
+      if(load.spill||load.rack||Math.abs(load.y)>.005||Math.hypot(load.x-x,load.z-z)>1.25)continue;
+      const box=volume(load);
+      for(let i=0;i<after.length;i++){
+        const a=after[i],b=before[i],old=penetration(b,box),depth=penetration(a,box);
+        if(depth<=old+1e-5||depth<=(contact?.depth??0))continue;
+        const n=contactNormal(a,box),vx=a.x-b.x,vz=a.z-b.z,drive=vx*n[0]+vz*n[1];
+        if(drive<=1e-5)continue;
+        contact={load,box,a,b,n,depth,drive};
+      }
+    }
+    if(!contact)return null;
+    const {load,box,b,n,depth,drive}=contact;
+    const t=[-n[1],n[0]],offset=clamp((b.x-load.x)*t[0]+(b.z-load.z)*t[1],-.30,.30);
+    // Translation follows the impact. An off-center nudge can pivot the load
+    // slightly, but solid obstacle checks can reject either motion.
+    const distance=clamp(Math.max(depth+.002,drive*.9),0,.065);
+    const nx=load.x+n[0]*distance,nz=load.z+n[1]*distance;
+    if(!insideArea(nx,nz,-.34)||!NAV.freeSegment(f.grid,load.x,load.z,nx,nz))return null;
+    const twist=clamp(-offset*drive*.62,-.018,.018);
+    const bystanders=solids().filter(other=>other!==load&&Math.hypot(other.x-nx,other.z-nz)<1.1);
+    for(const rot of [load.yaw+twist,load.yaw]){
+      const moved=volume(load,nx,nz,rot,0);
+      if(bystanders.some(other=>{
+        const o=volume(other);
+        return penetration(moved,o)>Math.max(.001,penetration(box,o));
+      }))continue;
+      const push={load,x:nx,z:nz,yaw:rot,box:moved};
+      if(palletOverlap(x,z,yaw,push)<=Math.max(1e-6,palletOverlap(f.x,f.z,f.yaw)))return push;
+    }
+    return null;
+  }
   function palletTravel(x,z,yaw){
-    const before=palletOverlap(f.x,f.z,f.yaw)+1e-6;
+    const before=Math.max(1e-6,palletOverlap(f.x,f.z,f.yaw));
     if(palletOverlap(x,z,yaw)<=before)return {x,z,yaw,hit:false};
     // Move only to first contact. Backing away or easing a turn remains possible.
     let lo=0,hi=1;
@@ -458,35 +673,37 @@ const Forklift34 = (() => {
   function countDeliveries(){
     f.deliveredCount=new Set(pallets.filter(a=>a.bay!==null).map(a=>a.bay)).size;
   }
-  function putDown(load,y,rack=null){
-    load.y=y;load.rack=rack?.rack.id??null;load.level=rack?.level??0;
-    f.carrying=false;f.loadName=null;f.loadWeight=0;
-    const bay=!rack&&bays.find(b=>Math.hypot(load.x-b.x,load.z-b.z)<.22&&
-      Math.abs(Math.sin(angle(load.yaw-b.yaw)))<.22&&!pallets.some(p=>p!==load&&p.bay===b.id));
-    load.bay=bay?bay.id:null;countDeliveries();
+  function updateBay(load){
+    const previous=load.bay;
+    const bay=!load.rack&&load.y<=.005&&bays.find(b=>{
+      if(pallets.some(p=>p!==load&&p.bay===b.id))return false;
+      const [x,z]=local(load.x-b.x,load.z-b.z,-b.yaw);
+      const delta=load.yaw-b.yaw,c=Math.abs(Math.cos(delta)),s=Math.abs(Math.sin(delta));
+      // Credit a push by footprint, not heading. A pallet that fits sideways
+      // also counts, with a little tolerance at the painted stripe.
+      return Math.abs(x)+PALLET.halfX*c+PALLET.halfZ*s<.405&&
+        Math.abs(z)+PALLET.halfX*s+PALLET.halfZ*c<.415;
+    });
+    load.bay=bay?bay.id:null;
+    if(load.bay===previous)return;
+    countDeliveries();
     if(bay&&!f.delivered&&f.deliveredCount>=DELIVERY_TARGET){
       f.delivered=true;f.points=100+Math.max(0,50-f.bumps*10);f.speed=0;
       $('forkliftResultPoints34').textContent='+'+f.points+' points';
       $('forkliftResultDetail34').textContent='3 pallets delivered · Careful handling: '+(f.points-100)+' · '+f.seconds.toFixed(1)+' seconds';
       $('forkliftResult34').hidden=false;
     }else if(bay)sayStatus('Bay '+(bay.id+1)+' loaded. '+f.deliveredCount+' of '+DELIVERY_TARGET+' delivered.',2.8);
-    updateUI();
   }
   function dropSpot(load){
-    const ground=load.y<=.024;
-    const shelf=racks.flatMap(r=>LEVELS.map((y,level)=>({rack:r,y,level}))).find(s=>s.level>0&&
-      Math.hypot(load.x-s.rack.x,load.z-s.rack.z)<.11&&Math.abs(Math.sin(angle(load.yaw-s.rack.yaw)))<.18&&Math.abs(load.y-s.y)<.020);
-    if(!ground&&!shelf)return null;
-    const y=shelf?.y??0,a=volume(load,load.x,load.z,load.yaw,y);
-    if(!insideArea(load.x,load.z,.02)||solids().some(other=>Math.hypot(load.x-other.x,load.z-other.z)<.8&&
-      overlapsHeight(a,volume(other))&&boxOverlap(a,volume(other))>.006))return null;
-    return {y,shelf};
+    if(load.y>.004)return null;
+    const a=volume(load,load.x,load.z,load.yaw,0);
+    if(!insideArea(load.x,load.z,-.07)||solids().some(other=>Math.hypot(load.x-other.x,load.z-other.z)<.8&&
+      penetration(a,volume(other))>.006))return null;
+    return {y:0};
   }
-  function release(){
-    if(!f.mounted||!f.carrying)return;
-    const spot=Math.abs(f.speed)<=.05&&dropSpot(pallet);
-    if(!spot){toast('Stop and lower onto a clear floor square or shelf first.');return;}
-    putDown(pallet,spot.y,spot.shelf);
+  function putDown(load){
+    Object.assign(load,{y:0,rack:null,level:0});f.carrying=false;f.loadName=null;f.loadWeight=0;
+    updateBay(load);
   }
   function spill(load){
     load.bay=null;load.spill={age:0,sign:load.id%2?1:-1};
@@ -520,12 +737,22 @@ const Forklift34 = (() => {
       const wanted=has(' ')?0:drive*speedLimit;
       f.speed+=clamp(wanted-f.speed,-dt*1.24,dt*(1.2-.38*heavy));
       f.steer=turn*.43;
+      f.wheelTurn+=(f.steer-f.wheelTurn)*Math.min(1,dt*10);
       const yaw=f.yaw+f.speed*Math.tan(f.steer)/.54*dt;
       const x=f.x+Math.sin(yaw)*f.speed*dt,z=f.z+Math.cos(yaw)*f.speed*dt;
       const people=[...(crowdState.sim?.agents||[]),...(crowdState.staff||[]),...(characterState.actors||[]).filter(a=>!a.player)].some(a=>Math.hypot((a.renderX??a.x??a.position?.[0])-x,(a.renderZ??a.z??a.position?.[2])-z)<1);
-      const travel=palletTravel(x,z,yaw);
+      const liftInput=has('e')||has('q');
+      const push=!people&&!liftInput&&Math.abs(f.speed)>.015&&insideArea(x,z,-.63)&&NAV.freeSegment(f.grid,f.x,f.z,x,z)?pushCandidate(x,z,yaw):null;
+      const travel=push?{x,z,yaw,hit:false}:palletTravel(x,z,yaw);
       if(!people&&insideArea(travel.x,travel.z,-.63)&&NAV.freeSegment(f.grid,f.x,f.z,travel.x,travel.z)){
         f.distance+=Math.sign(f.speed)*Math.hypot(travel.x-f.x,travel.z-f.z);f.x=travel.x;f.z=travel.z;f.yaw=travel.yaw;
+        if(push){
+          // Heavier loads resist the truck more. Commit only after its own
+          // movement has passed boundary, aisle and pedestrian clearance.
+          f.speed=Math.sign(f.speed)*Math.min(Math.abs(f.speed),.42-.16*clamp(push.load.kg/540,0,1));
+          Object.assign(push.load,{x:push.x,z:push.z,yaw:push.yaw});
+          updateBay(push.load);
+        }
         if(travel.hit){
           // A square approach until the carriage reaches the load is normal.
           const aligned=!f.carrying&&pallets.some(a=>Math.abs(a.y-loadBase(a.x,a.z,f.lift))<.035&&forkContact(a));
@@ -563,9 +790,7 @@ const Forklift34 = (() => {
         }
         Object.assign(pallet,{x:cx,z:cz,y:loadBase(cx,cz,next,deckY),yaw:rot});
         if(!rack){pallet.rack=null;pallet.level=0;}
-        if(lifting<0&&Math.abs(f.speed)<.05&&bays.some(b=>Math.hypot(pallet.x-b.x,pallet.z-b.z)<.22)&&pallet.y<=.024){
-          const spot=dropSpot(pallet);if(spot)putDown(pallet,spot.y,spot.shelf);
-        }
+        if(lifting<=0&&dropSpot(pallet))putDown(pallet);
       }else pallet=nearestCargo()||pallet;
       f.lift=next;
       seatPlayer();
@@ -575,11 +800,8 @@ const Forklift34 = (() => {
   function warehouseBatch(key,build) {
     if(!warehouseMeshes.has(key)){
       const groups=new Map();
-      build((p,size,color)=>{
-        const id=color.join(',');
-        if(!groups.has(id))groups.set(id,new NetworkScene40.Mesh(color));
-        groups.get(id).box(p,size);
-      });
+      function mesh(color){const id=color.join(',');if(!groups.has(id))groups.set(id,new NetworkScene40.Mesh(color));return groups.get(id);}
+      build((p,size,color)=>mesh(color).box(p,size),(a,b,width,color)=>mesh(color).line(a,b,width));
       warehouseMeshes.set(key,[...groups.values()].map(m=>m.build()));
     }
     return warehouseMeshes.get(key);
@@ -590,9 +812,103 @@ const Forklift34 = (() => {
   }
   function productBox(a,m,h,box){
     box([m[0],m[1]+h/2,m[2]],[.202,h,.228],a.color);
-    const trim=a.type==='produce'?[.60,.48,.26,1]:a.type==='cases'?[.21,.25,.30,1]:[.84,.74,.50,1];
-    box([m[0],m[1]+h*.64,m[2]-.115],[.193,.012,.007],trim);
-    box([m[0]+.052,m[1]+h*.43,m[2]+.115],[.062,.033,.007],[.84,.81,.68,1]);
+    const trim=a.type==='produce'?[.60,.48,.26,1]:a.type==='cases'?[.21,.25,.30,1]:[.76,.62,.43,1];
+    if(a.type==='boxes')box([m[0],m[1]+h+.002,m[2]],[.033,.005,.228],trim);
+    for(const face of [-1,1]){
+      box([m[0],m[1]+h*.65,m[2]+face*.115],[.193,.008,.006],trim);
+      box([m[0]-.047,m[1]+h*.42,m[2]+face*.116],[.058,.025,.005],[.90,.87,.77,1]);
+      if(a.type==='boxes')for(const wrap of [.23,.30,.81,.85])box([m[0],m[1]+h*wrap,m[2]+face*.115],[.201,.0035,.004],[.70,.65,.56,1]);
+    }
+  }
+  function rackMeshes(r){
+    const upright=[.042,.18,.32,1],angleSteel=[.46,.54,.60,1],ink=[.035,.054,.068,1],rail=[.89,.32,.061,1];
+    const steel=warehouseBatch('industrial-rack', (box,line)=>{
+      for(const x of [-RACK.postX,RACK.postX]){
+        for(const z of [RACK.postFront,RACK.postBack]){
+          box([x,RACK.height/2,z],[.074,RACK.height,.071],upright);
+          box([x,.020,z],[.097,.039,.090],angleSteel);
+          box([x,.090,z],[.095,.17,.080],rail);
+          // Pressed steel adjustment holes and orange kick plates.
+          for(let y=.18;y<1.16;y+=.046)box([x,y,z-.037],[.012,.020,.006],ink);
+        }
+        for(const y of [.19,.50,.81,1.18])line([x,y,RACK.postFront],[x,y,RACK.postBack],.026,angleSteel);
+        for(let i=0;i<3;i++){
+          const low=.19+.312*i,high=low+.31,front=i%2?RACK.postBack:RACK.postFront,back=i%2?RACK.postFront:RACK.postBack;
+          line([x,low,front],[x,high,back],.031,angleSteel);
+        }
+      }
+      for(const y of [...LEVELS.slice(1),.993]){
+        for(const z of [RACK.postFront,RACK.postBack])box([0,y-.031,z],[.81,.060,.057],rail);
+        if(y===.993)continue;
+        for(const x of [-.34,-.17,0,.17,.34])box([x,y-.017,.02],[.031,.025,.714],angleSteel);
+        box([0,y-.027,RACK.postFront-.027],[.766,.012,.009],[.98,.39,.082,1]);
+      }
+      box([0,.076,RACK.postBack],[.80,.057,.040],rail);
+      // A close, dark cross-braced back gives depth and screens the curtain
+      // behind the stocked shelves; the front remains completely drive-in.
+      for(const y of [.18,.47,.78])line([-.38,y,.405],[.38,y+.274,.405],.030,angleSteel);
+      for(let i=0;i<3;i++)box([0,.147+i*.322,.404],[.785,.247,.015],[.20,.25,.28,1]);
+    });
+    const number=11+r.id.split('-').at(-1)*1;
+    const label=warehouseBatch('rack-number-'+number,box=>{
+      const z=RACK.postFront-.043,y=.516,x=-RACK.postX;
+      box([x,y,z],[.132,.101,.013],[1,.79,.029,1]);
+      const digits=String(number),segments=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+      const line=(a,b,xx,yy)=>(segments[+a].includes(b)&&box([xx,yy,z-.009],['a','g','d'].includes(b)?[.028,.007,.004]:[.007,.023,.004],ink));
+      for(let j=0;j<digits.length;j++){
+        const cx=x-(j-.5)*.039;
+        for(const [seg,dx,dy] of [['a',0,.029],['g',0,0],['d',0,-.029],['f',-.014,.015],['b',.014,.015],['e',-.014,-.015],['c',.014,-.015]])line(digits[j],seg,cx-dx,y+dy);
+      }
+    });
+    return [...steel,...label];
+  }
+  // Clip each tape run against the full transformed booth footprint.
+  // Expanding the half-planes leaves room for the weighted post bases too.
+  function fenceSections(area,obstacles,clearance=.23){
+    const [x,z,xx,zz]=area,corners=[[x,z],[xx,z],[xx,zz],[x,zz]],runs=[];
+    function blockedRange(a,d,poly){
+      const winding=Math.sign(poly.reduce((sum,p,i)=>{
+        const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-p[1]*q[0];
+      },0));
+      if(!winding)return null;
+      let lo=0,hi=1;
+      for(let i=0;i<poly.length;i++){
+        const p=poly[i],q=poly[(i+1)%poly.length],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz);
+        if(len<1e-9)continue;
+        const at=winding*(dx*(a[1]-p[1])-dz*(a[0]-p[0]))+clearance*len;
+        const speed=winding*(dx*d[1]-dz*d[0]);
+        if(Math.abs(speed)<1e-9){if(at<0)return null;continue;}
+        const t=-at/speed;
+        if(speed>0)lo=Math.max(lo,t);else hi=Math.min(hi,t);
+        if(lo>=hi)return null;
+      }
+      return [lo,hi];
+    }
+    for(let edge=0;edge<4;edge++){
+      const a=corners[edge],b=corners[(edge+1)%4],d=[b[0]-a[0],b[1]-a[1]],length=Math.hypot(...d);
+      const point=t=>[a[0]+d[0]*t,a[1]+d[1]*t];
+      const cuts=obstacles.map(poly=>blockedRange(a,d,poly)).filter(Boolean).sort((m,n)=>m[0]-n[0]);
+      const emit=(from,to)=>{
+        const span=(to-from)*length;
+        if(span<.34)return;
+        const segments=Math.ceil(span/1.5),points=[];
+        for(let j=0;j<=segments;j++)points.push(point(from+(to-from)*j/segments));
+        runs.push(points);
+      };
+      let prev=0;
+      for(const [lo,hi] of cuts){if(lo>prev)emit(prev,lo);prev=Math.max(prev,hi);}
+      if(prev<1)emit(prev,1);
+    }
+    return runs;
+  }
+  function getFence(){
+    if(!f.area)return [];
+    const count=shippedBooths.size;
+    if(!fenceCache||fenceCache.count!==count){
+      const boothPolys=Array.from(shippedBooths.values(),r=>footprint(r,r.placement));
+      fenceCache={count,runs:fenceSections(f.area,boothPolys)};
+    }
+    return fenceCache.runs;
   }
   function draw(planes) {
     if(!f.model||f.status!=='ready')return;
@@ -604,25 +920,37 @@ const Forklift34 = (() => {
       worlds[i]=mm(worlds[parents.get(i)]||IDENTITY,trs(n));
     }
     gl.disable(gl.CULL_FACE);
-    if(sphereVisible([f.x,floor()+.5,f.z],1.5,planes))for(const p of parts)drawBatch(p.batch,mm(root,worlds[p.node]));
+    if(sphereVisible([f.x,floor()+.5,f.z],1.5,planes)){
+      const rotation=trs({rotation:around(STEERING.axis,steerWheel(f.wheelTurn))});
+      rotation.splice(12,3,...sub(STEERING.center,tp(rotation,...STEERING.center)));
+      for(const p of parts){
+        const model=mm(root,worlds[p.node]);
+        drawBatch(p.batch,p.steering?mm(model,rotation):model);
+      }
+    }
     function box(base,p,s,color){drawBatch(cube,mm(base,transform(p,s)),false,color);}
     box(root,[0,1.555,-.10],[.18,.045,.18],[.045,.045,.04,1]);
     const flash=beaconLit();beacon.unlit=flash;beacon.emission=flash?[1,.5,0]:[0,0,0];
     drawBatch(beacon,mm(root,transform([0,1.655,-.10],[.085,.09,.085])),false,flash?[1,.72,.025,1]:[.48,.25,.025,1]);
     if(f.mounted&&f.area){
-      const [x,z,xx,zz]=f.area,posts=[],corners=[[x,z],[xx,z],[xx,zz],[x,zz]];
-      for(let edge=0;edge<4;edge++){
-        const a=corners[edge],b=corners[(edge+1)%4],count=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.5);
-        for(let k=0;k<count;k++)posts.push([a[0]+(b[0]-a[0])*k/count,a[1]+(b[1]-a[1])*k/count]);
-      }
-      for(let i=0;i<posts.length;i++){
-        const a=posts[i],b=posts[(i+1)%posts.length],y=floorHeightAt(...a);
-        box(IDENTITY,[a[0],y+.025,a[1]],[.18,.05,.18],[.08,.09,.095,1]);
-        box(IDENTITY,[a[0],y+.25,a[1]],[.045,.48,.045],[.72,.75,.77,1]);
-        drawBatch(avatarSphere,transform([a[0],y+.49,a[1]],[.045,.045,.045]),false,[1,.72,.025,1]);
-        for(let k=0;k<8;k++){
-          const t=(k+.5)/8,px=a[0]+(b[0]-a[0])*t,pz=a[1]+(b[1]-a[1])*t;
-          box(transform([px,y+.45-Math.sin(t*Math.PI)*.045,pz],[1,1,1],0,Math.atan2(b[0]-a[0],b[1]-a[1])),[0,0,0],[.022,.028,Math.hypot(b[0]-a[0],b[1]-a[1])/8+.003],k%2?[.10,.11,.10,1]:[1,.72,.025,1]);
+      const placedPosts=new Set();
+      for(const run of getFence()){
+        for(const [x,z] of run){
+          const id=x.toFixed(4)+','+z.toFixed(4);
+          if(placedPosts.has(id))continue;
+          placedPosts.add(id);
+          const y=floorHeightAt(x,z);
+          box(IDENTITY,[x,y+.025,z],[.18,.05,.18],[.08,.09,.095,1]);
+          box(IDENTITY,[x,y+.25,z],[.045,.48,.045],[.72,.75,.77,1]);
+          drawBatch(avatarSphere,transform([x,y+.49,z],[.045,.045,.045]),false,[1,.72,.025,1]);
+        }
+        for(let i=1;i<run.length;i++){
+          const a=run[i-1],b=run[i],y=floorHeightAt(...a),y1=floorHeightAt(...b),span=Math.hypot(b[0]-a[0],b[1]-a[1]);
+          const pieces=Math.max(2,Math.ceil(span/.19));
+          for(let k=0;k<pieces;k++){
+            const t=(k+.5)/pieces,px=a[0]+(b[0]-a[0])*t,pz=a[1]+(b[1]-a[1])*t;
+            box(transform([px,y+(y1-y)*t+.45-Math.sin(t*Math.PI)*.045,pz],[1,1,1],0,Math.atan2(b[0]-a[0],b[1]-a[1])),[0,0,0],[.022,.028,span/pieces+.003],k%2?[.10,.11,.10,1]:[1,.72,.025,1]);
+          }
         }
       }
     }
@@ -639,29 +967,24 @@ const Forklift34 = (() => {
         for(const z of [-.36,.36])drawBatch(groundPaint,mm(db,transform([0,0,z],[.72,1,.036])),false,color);
         for(let i=0;i<=b.id;i++)drawBatch(groundPaint,mm(db,transform([(i-b.id/2)*.07,0,-.42],[.046,1,.065])),false,color);
       }
-      const upright=[.12,.24,.38,1],brace=[.28,.37,.43,1],rail=[.76,.32,.062,1];
-      for(const r of racks){
-        if(!sphereVisible([r.x,floorHeightAt(r.x,r.z)+.53,r.z],1.02,planes))continue;
-        const rb=transform([r.x,floorHeightAt(r.x,r.z),r.z],[1,1,1],0,r.yaw);
-        const shelves=warehouseBatch('rack',add=>{
-        for(const x of [-.43,.43]){
-          for(const z of [-.35,.39]){
-            add([x,.542,z],[.075,1.084,.075],upright);
-            add([x,.025,z],[.116,.049,.12],brace);
-            add([x,.18,z],[.083,.13,.083],rail);
-          }
-          for(const y of LEVELS){
-            if(y===0)continue;
-            add([x*.76,y-.031,.026],[.15,.059,.67],rail);
-          }
-          for(const y of [.219,.544,.869])add([x,y,.026],[.033,.031,.72],brace);
-        }
-        for(const y of LEVELS) if(y>0)add([0,y-.032,.34],[.79,.055,.075],rail);
-        add([0,1.045,.39],[.82,.058,.052],brace);
-        });
-        for(const mesh of shelves)drawBatch(mesh,rb);
+    }
+    // Static racks and their actual loads are visible from the walking floor,
+    // not just while driving. Only the bay paint and safety rope are ride UI.
+    for(const r of racks){
+      if(!sphereVisible([r.x,floorHeightAt(r.x,r.z)+.58,r.z],1.15,planes))continue;
+      const rb=transform([r.x,floorHeightAt(r.x,r.z),r.z],[1,1,1],0,r.yaw);
+      for(const mesh of rackMeshes(r))drawBatch(mesh,rb);
+    }
+    const nearCorner=racks.findLast(r=>r.bank==='curtain'),sideCorner=racks.find(r=>r.bank==='side');
+    if(nearCorner&&sideCorner&&sideCorner.x-nearCorner.x<1&&sideCorner.z-nearCorner.z<1.15){
+      // Join the rear steel panels in the otherwise-visible corner seam.
+      const x0=nearCorner.x+RACK.halfX-.02,x1=sideCorner.x+RACK.back-.02,z0=nearCorner.z-RACK.back+.026,z1=sideCorner.z-RACK.halfX+.03,y=floorHeightAt(x0,z1);
+      for(const [x,z,dx,dz] of [[(x0+x1)/2,z0,x1-x0,.031],[x1,(z0+z1)/2,.031,z1-z0]]){
+        box(IDENTITY,[x,y+.60,z],[dx,1.17,dz],[.16,.21,.25,1]);
+        for(const level of [.018,.322,.646,1.163])box(IDENTITY,[x,y+level,z],[dx+.025,.039,dz+.025],[.86,.30,.048,1]);
       }
-      for(const a of pallets){
+    }
+    for(const a of pallets){
         const floorY=floorHeightAt(a.x,a.z);
         if(!sphereVisible([a.x,floorY+a.y+.14,a.z],.85,planes))continue;
         const base=transform([a.x,floorY+a.y,a.z],[1,1,1],0,a.yaw);
@@ -690,7 +1013,6 @@ const Forklift34 = (() => {
             drawBatch(drum,mm(item,transform([move[0],move[1]+h*.98,move[2]],[.19,.012,.19])),false,[.14,.22,.30,1]);
           }else productBox(a,move,h,(p,d,c)=>box(item,p,d,c));
         }
-      }
     }
     // Keep a seated avatar visible even when the optional character pack has not loaded.
     if(f.mounted&&!characterState.player){const b=mm(root,transform([CUSHION.x,CUSHION.y+.063,CUSHION.z],[.75,.75,.75]));
@@ -701,30 +1023,45 @@ const Forklift34 = (() => {
   }
   function ui() {
     if(panel)return;
-    panel=document.createElement('details');panel.className='panel';panel.open=true;panel.id='forkliftPanel34';
-    panel.innerHTML='<summary>Construction: forklift warehouse</summary><p id="forkliftInstruction34" aria-live="polite"></p><p id="forkliftStatus34"></p><div class="buttonRow"><button id="forkliftVisit34">Visit forklift</button><button id="forkliftReset34">Restart challenge</button></div><div id="forkliftControls34" hidden><div class="buttonRow"><button data-forklift="e" title="Raise forks (E)">Raise ↑</button><button data-forklift="q" title="Lower forks (Q)">Lower ↓</button><button id="forkliftRelease34" title="Release pallet (F)">Release pallet</button></div><button id="forkliftExit34">Exit forklift (T)</button></div>';
+    panel=document.createElement('section');panel.className='panel';panel.id='forkliftPanel34';
+    panel.setAttribute('aria-labelledby','forkliftControlsTitle34');
+    panel.innerHTML=`<h2 id="forkliftControlsTitle34">Forklift controls</h2>
+      <p class="forklift-key-hint34">Hold a key or button. Arrow keys also drive and steer.</p>
+      <div id="forkliftControls34" hidden><div class="forklift-drive-grid34" role="group" aria-label="Driving and fork controls"></div>
+      <div class="buttonRow"><button type="button" id="forkliftReset34">Restart challenge</button><button type="button" id="forkliftExit34"><kbd>T</kbd> Exit forklift</button></div></div>`;
     const style=document.createElement('style');
-    style.textContent='#forkliftPanel34{position:fixed;right:12px;top:140px;width:260px;max-height:calc(100vh - 250px);overflow:auto;z-index:12;padding:12px;border-radius:6px;background:#172126ed;color:#f5f7f8}#forkliftPanel34 summary{font-size:13px}#forkliftPanel34 button{min-height:36px;font-size:12px}#forkliftPanel34 .buttonRow{display:flex;flex-wrap:wrap;gap:5px}#forkliftStatus34{font-size:12px}';
-    document.head.append(style);document.body.append(panel);panel.open=false;
+    style.textContent='#forkliftPanel34{position:fixed;right:12px;top:140px;width:260px;max-height:calc(100vh - 250px);overflow:auto;z-index:12;padding:12px;border-radius:6px;background:#172126ed;color:#f5f7f8}';
+    document.head.append(style);document.body.append(panel);
     const result=document.createElement('section');result.id='forkliftResult34';result.hidden=true;result.setAttribute('role','status');
     result.innerHTML='<button id="forkliftResultClose34" aria-label="Dismiss challenge result" title="Dismiss">×</button><strong>Challenge complete!</strong><div id="forkliftResultPoints34"></div><p id="forkliftResultDetail34"></p><button id="forkliftAgain34">Try again</button>';
     document.body.append(result);
     style.textContent+='#forkliftResult34{position:fixed;top:145px;left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));z-index:16;background:#163c30;color:#fff;border:2px solid #7edda9;border-radius:6px;padding:20px;text-align:center}#forkliftResult34[hidden]{display:none}#forkliftResult34 strong{font-size:22px}#forkliftResultPoints34{font-size:28px;color:#ffdc64;margin:8px 0}#forkliftResultDetail34{font-size:12px;line-height:1.5}#forkliftResultClose34{position:absolute;right:5px;top:3px;padding:2px 7px}';
     $('forkliftResultClose34').onclick=()=>result.hidden=true;$('forkliftAgain34').onclick=()=>{reset();visit();};
     style.textContent+='#forkliftPanel34:not([data-mounted="true"]){display:none!important}';
-    const driving=document.createElement('div');driving.className='buttonRow';
-    for(const [key,label,title] of [['w','↑','Forward (W)'],['s','↓','Reverse (S)'],['a','←','Steer left (A)'],['d','→','Steer right (D)'],[' ','■','Brake (Space)'],['shift','Shift','Speed boost (Shift)']]){const b=document.createElement('button');b.dataset.forklift=key;b.textContent=label;b.title=title;b.setAttribute('aria-label',title);driving.append(b);}
-    $('forkliftControls34').prepend(driving);
+    const driving=panel.querySelector('.forklift-drive-grid34');
+    for(const [key,cap,label] of [
+      ['w','W ↑','Forward'],['s','S ↓','Reverse'],['a','A ←','Steer left'],['d','D →','Steer right'],
+      ['e','E','Raise forks'],['q','Q','Lower forks'],[' ','Space','Brake'],['shift','Shift','Speed boost']
+    ]){
+      const b=document.createElement('button'),kbd=document.createElement('kbd'),name=document.createElement('span');
+      b.type='button';b.dataset.forklift=key;kbd.textContent=cap;name.textContent=label;
+      b.setAttribute('aria-label',label+' ('+cap+')');b.append(kbd,name);driving.append(b);
+      const end=()=>controls.delete(key);
+      b.onpointerdown=e=>{if(e.button!==0)return;b.setPointerCapture(e.pointerId);controls.add(key);};
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=end;
+      b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();controls.add(key);}};
+      b.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();end();}};
+    }
     prompt=document.createElement('button');prompt.id='forkliftPrompt34';prompt.hidden=true;prompt.textContent='Press T to drive';
     prompt.style.cssText='position:fixed;bottom:145px;left:50%;transform:translateX(-50%);z-index:15;max-width:85vw;background:#f6ca39;color:#172126;padding:12px 20px;border-radius:6px';document.body.append(prompt);
-    prompt.onclick=enter;$('forkliftVisit34').onclick=visit;$('forkliftReset34').onclick=()=>f.model?reset():init();
-    $('forkliftExit34').onclick=exit;$('forkliftRelease34').onclick=release;
-    for(const b of panel.querySelectorAll('[data-forklift]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);controls.add(b.dataset.forklift);};b.onpointerup=b.onpointercancel=()=>controls.delete(b.dataset.forklift);}
+    prompt.onclick=enter;$('forkliftReset34').onclick=()=>f.model?reset():init();
+    $('forkliftExit34').onclick=exit;
     window.addEventListener('keydown',e=>{
-      const k=e.key.toLowerCase();if(blockedUI())return;
+      const k=e.key.toLowerCase();if(blockedUI()||(k===' '&&e.target?.matches?.('#forkliftControls34 [data-forklift]')))return;
       if((k==='t'&&(f.mounted||near()))||(f.mounted&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','q','f','shift',' ','escape','r','v','g'].includes(k))){
         e.preventDefault();e.stopImmediatePropagation();if(k==='t'){if(!e.repeat)f.mounted?exit():enter();return;}
-        if(k==='f'){if(!e.repeat)release();return;}if(k==='escape'){f.speed=0;controls.clear();keys.clear();exit();return;}
+        if(k==='f')return; // Reserve this key while driving; lowering sets cargo down.
+        if(k==='escape'){f.speed=0;controls.clear();keys.clear();exit();return;}
         if(!['r','v','g'].includes(k))controls.add(k);
       }
     },true);
@@ -737,27 +1074,28 @@ const Forklift34 = (() => {
     prompt.hidden=!near()||f.mounted||blockedUI();
     $('forkliftControls34').hidden=!f.mounted;
     panel.dataset.mounted=String(f.mounted);
-    if(f.mounted)panel.open=true;
     if(f.mounted&&$('staffPrompt'))$('staffPrompt').hidden=true;
-    $('forkliftVisit34').disabled=f.status!=='ready'||f.mounted;
-    const instruction=f.delivered?'All 3 pallets delivered.':f.statusMessage|| (f.carrying?'Drive to an empty marked bay, then lower and release.':'Line up both forks. For high shelves, raise them first. Hold Shift for a small speed boost.');
-    if($('forkliftInstruction34').textContent!==instruction)$('forkliftInstruction34').textContent=instruction;
-    const status=f.error|| (f.status!=='ready'?'Loading forklift…':
-      (f.delivered?'Challenge complete · '+f.points+' points':f.carrying?f.loadName+' · '+f.loadWeight+' kg':pallet&&Math.hypot(pallet.x-f.x,pallet.z-f.z)<1.4?pallet.name+' · '+pallet.kg+' kg':'Pick up any load')+' · '+f.deliveredCount+'/'+DELIVERY_TARGET+' delivered · '+f.seconds.toFixed(1)+' s');
-    if($('forkliftStatus34').textContent!==status)$('forkliftStatus34').textContent=status;
   }
   // Rebuild clearance after booth edits without relocating an occupied vehicle.
-  function invalidate(){if(!f.model)return;try{f.grid=makeGrid();if(!NAV.allowed(f.grid,f.x,f.z)){f.speed=0;f.error='A booth blocks the forklift. Move it or restart the challenge.';}else f.error=null;}catch(e){f.error=e.message;f.speed=0;}}
+  function invalidate(){fenceCache=null;if(!f.model)return;try{f.grid=makeGrid();if(!NAV.allowed(f.grid,f.x,f.z)){f.speed=0;f.error='A booth blocks the forklift. Move it or restart the challenge.';}else f.error=null;}catch(e){f.error=e.message;f.speed=0;}}
   function blocksWalker(position){
     if(f.status!=='ready')return false;
     const p=local(position[0]-f.x,position[2]-f.z,-f.yaw);
     if(Math.abs(p[0])<.34&&p[1]>-.55&&p[1]<.43)return true;
-    return f.mounted&&pallets.some(a=>a.y<.25&&Math.hypot(position[0]-a.x,position[2]-a.z)<.38);
+    const [x,y,z]=position;
+    // Match walk collision to the permanent footprint rather than letting
+    // visitors clip through the visually fixed aisle stock.
+    if(racks.some(r=>{
+      if(y>floorHeightAt(r.x,r.z)+RACK.height+PHYSICS.radii[1])return false;
+      const q=local(x-r.x,z-r.z,-r.yaw);
+      return Math.abs(q[0])<RACK.halfX+.105&&q[1]>-RACK.front-.105&&q[1]<RACK.back+.105;
+    }))return true;
+    return pallets.some(a=>!a.rack&&a.y<.25&&y<floorHeightAt(a.x,a.z)+a.height+PHYSICS.radii[1]&&Math.hypot(x-a.x,z-a.z)<.38);
   }
-  return {init,update,draw,visit,enter,exit,release,reset,seatedPose,seatedScale,invalidate,crowdObstacles,clearPracticeArea,
+  return {init,update,draw,visit,enter,exit,reset,seatedPose,seatedScale,invalidate,crowdObstacles,clearPracticeArea,
     blocksWalker,
     get mounted(){return f.mounted;},snapshot:()=>({...f,model:!!f.model,grid:undefined,saved:undefined,pallet:pallet&&{...pallet},pallets:pallets.map(a=>({...a})),bays:bays.map(b=>({...b})),racks:racks.map(r=>({...r})),destination,origin}),
-    test:{state:f,controls,socket,near,local,forkContact,insideArea,beaconLit,seatFit,palletOverlap,palletTravel,warehousePlan,insertion,dropSpot,findPickup,cushion:CUSHION,guard:GUARD}};
+    test:{state:f,controls,socket,near,local,forkContact,insideArea,beaconLit,seatFit,palletOverlap,palletTravel,pushCandidate,fenceSections,warehousePlan,insertion,dropSpot,findPickup,cushion:CUSHION,guard:GUARD}};
 })();
 window.Forklift34=Forklift34;
 
@@ -780,6 +1118,13 @@ window.Forklift34=Forklift34;
   AnimatedCharacters.update=function(dt){characterUpdate(dt);if(Forklift34.mounted&&$('staffPrompt'))$('staffPrompt').hidden=true;};
   CrowdCore.buildGrid=function(base,polygons=[],staff=[]){return crowdGrid(base,[...polygons,...Forklift34.crowdObstacles()],staff);};
   Crowd.update=function(dt){crowdUpdate(dt);Forklift34.clearPracticeArea();};
-  const start=()=>{if(!state.ready){setTimeout(start,250);return;}Forklift34.init();};
+  const start=()=>{
+    // Plan against the final exhibits; during startup the venue mesh can be
+    // ready well before the streamed employer booths have been placed.
+    const loading=window.Loading155?.snapshot();
+    if(loading?.failed)return;
+    if(!state.ready||(loading&&loading.tasks.find(t=>t.id==='booths')?.status!=='done')){setTimeout(start,250);return;}
+    Forklift34.init();
+  };
   start();
 }

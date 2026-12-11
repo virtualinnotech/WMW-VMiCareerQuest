@@ -1,7 +1,11 @@
 /* Compact challenge summary; original panels retain their controls and handlers. */
 (()=>{
  const hud=document.createElement('section');hud.id='challengeHud41';hud.hidden=true;hud.setAttribute('aria-label','Challenge progress');
- hud.innerHTML='<header><strong></strong><button data-controls title="Show controls and map" aria-label="Show controls and map">&#9881;</button></header><div class="challenge-meters"></div><footer><span role="status"></span><div class="challenge-actions"></div></footer>';
+ hud.innerHTML=`<header><strong></strong><button type="button" data-controls title="Show controls and map" aria-label="Show controls and map"><span aria-hidden="true">⚙</span><span class="forklift-control-label41" hidden>Controls</span></button></header>
+  <div class="challenge-meters"></div><footer><span role="status"></span><div class="challenge-actions"></div></footer>
+  <div class="forklift-keys41" hidden aria-label="Forklift keyboard shortcuts">
+   <span><kbd>WASD</kbd> Drive</span><span><kbd>E</kbd> Raise</span><span><kbd>Q</kbd> Lower</span><span><kbd>Space</kbd> Brake</span>
+  </div>`;
  document.body.append(hud);
  const back=document.createElement('button');back.id='challengeBack41';back.type='button';back.hidden=true;back.title='Back to venue';
  back.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-8h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7"/></svg><span>Back to venue</span>';
@@ -62,7 +66,7 @@
  const hookIcon=off=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7a4.5 4.5 0 1 1-4.5 4.5V15l2 2"/>'+(off?'<path d="m3 3 18 18"/>':'')+'</svg>';
  function trolley(direction){return{...action('Trolley '+direction,direction.toUpperCase(),()=>{}),hold:down=>Crane39.hold(direction,down)};}
  function click(id){el(id)?.click();}
- hud.querySelector('[data-controls]').onclick=()=>{document.body.classList.toggle('challenge-controls41');hud.querySelector('[data-controls]').setAttribute('aria-expanded',document.body.classList.contains('challenge-controls41'));if(current==='forklift'&&el('forkliftPanel34'))el('forkliftPanel34').open=true;};
+ hud.querySelector('[data-controls]').onclick=()=>{document.body.classList.toggle('challenge-controls41');hud.querySelector('[data-controls]').setAttribute('aria-expanded',document.body.classList.contains('challenge-controls41'));};
  function update(){
   syncBack();
   let kind='',title='',message='',metrics=[],actions=[];
@@ -83,7 +87,7 @@
   }else if(window.Forklift34?.mounted){
    const s=Forklift34.snapshot(),target=s.deliveryTarget??1,count=s.deliveredCount??(s.delivered?1:0),weight=s.loadWeight??0;
    kind='forklift';title='Construction · Forklift warehouse';
-   message=s.delivered?'Challenge complete':s.statusMessage||(s.carrying?(s.loadName?'Carrying '+s.loadName+'. ':'')+'Lower and release it in an open bay.':'Deliver one pallet to each marked square.');
+   message=s.delivered?'Challenge complete':s.statusMessage||(s.carrying?'Hold Q to lower the pallet in an empty marked bay. It sets down automatically.':'Lift or nudge one pallet into each marked bay.');
    metrics=[meter('Load',weight?weight+' kg':s.carrying?'Loaded':'—',s.carrying?100:0),meter('Delivered',count+'/'+target,pct(count,target)),meter('Points',s.points||0,s.delivered?100:0)];
   }else if(window.Crane39?.active){const s=Crane39.snapshot();kind='crane';title='Construction · Crane lift';message=s.message;metrics=[meter('Bundles',s.delivered+'/3',s.delivered/3*100),meter('Hook',s.hookY.toFixed(1)+'m',s.hookY/10.8*100),meter('Reach',s.radius.toFixed(1)+'m',s.radius/10.6*100)];actions=[{...action('Hook bundle','',()=>Crane39.test.game.attach(),s.held>=0),icon:hookIcon(false)},{...action('Unhook bundle','',()=>Crane39.test.game.release(),s.held<0),icon:hookIcon(true)},trolley('in'),trolley('out')];
   }else if(window.Robotics37?.active){const s=Robotics37.snapshot();kind='robotics';title='Manufacturing · Robotic error';message=s.message||'Troubleshoot the command sequence';metrics=[meter('Robot',s.signal.color==='green'?'Ready':'Test',s.signal.color==='green'?100:0)];
@@ -96,10 +100,27 @@
   document.body.toggleAttribute('data-vehicle-result41',kind==='ambulance'&&!!status?.mounted&&!el('ambulanceResult35')?.hidden);
   if(!kind){hud.hidden=true;delete document.body.dataset.challenge41;document.body.classList.remove('challenge-controls41');current='';return;}
   if(kind!==current){document.body.classList.remove('challenge-controls41');signature='';current=kind;}document.body.dataset.challenge41=kind;hud.hidden=complete&&kind==='drone';
-  const control=hud.querySelector('[data-controls]'),controlsLabel=['farm','forklift'].includes(kind)?'Show challenge controls':'Show controls and map';control.title=controlsLabel;control.setAttribute('aria-label',controlsLabel);control.hidden=['utv','network','robotics','mri','welding','drone'].includes(kind);control.setAttribute('aria-expanded',document.body.classList.contains('challenge-controls41'));
-  hud.querySelector('strong').textContent=title;hud.querySelector('footer>span').textContent=message;
+  const control=hud.querySelector('[data-controls]'),forklift=kind==='forklift',controlsOpen=document.body.classList.contains('challenge-controls41');
+  const controlsLabel=forklift?(controlsOpen?'Hide forklift controls':'Show forklift controls'):kind==='farm'?'Show challenge controls':'Show controls and map';
+  control.title=controlsLabel;control.setAttribute('aria-label',controlsLabel);
+  control.hidden=['utv','network','robotics','mri','welding','drone'].includes(kind);
+  control.setAttribute('aria-expanded',controlsOpen);
+  if(forklift)control.setAttribute('aria-controls','forkliftPanel34');else control.removeAttribute('aria-controls');
+  hud.querySelector('.forklift-control-label41').hidden=!forklift;
+  hud.querySelector('.forklift-keys41').hidden=!forklift||complete;
+  const heading=hud.querySelector('strong'),statusText=hud.querySelector('footer>span');
+  if(heading.textContent!==title)heading.textContent=title;
+  if(statusText.textContent!==message)statusText.textContent=message;
   const key=JSON.stringify(metrics);if(key!==signature){signature=key;const list=hud.querySelector('.challenge-meters');list.replaceChildren();metrics.forEach((m,i)=>{const d=document.createElement('div');d.className='challenge-meter';d.setAttribute('role','group');d.setAttribute('aria-label',m.name+': '+m.value);d.innerHTML='<svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" stroke="#ffffff20"/><circle cx="28" cy="28" r="24" transform="rotate(-90 28 28)" stroke-linecap="round"/><text x="28" y="32" text-anchor="middle"></text></svg><small></small>';const ring=d.querySelectorAll('circle')[1];ring.setAttribute('stroke',colors[i%colors.length]);ring.setAttribute('stroke-dasharray',`${Math.max(0,Math.min(100,m.progress))*1.508} 151`);d.querySelector('text').textContent=m.value;d.querySelector('small').textContent=m.name;list.append(d);});}
   const buttons=hud.querySelector('.challenge-actions'),actionKey=JSON.stringify([kind,...actions.map(a=>a.label)]);if(buttons.dataset.actionKey!==actionKey){buttons.dataset.actionKey=actionKey;buttons.replaceChildren();actions.forEach((a,i)=>{const b=document.createElement('button');if(a.icon)b.innerHTML=a.icon;else b.textContent=a.symbol;b.title=a.label;b.setAttribute('aria-label',a.label);b.onclick=()=>buttons.actions[i].fn();if(a.hold){b.style.fontSize='11px';b.style.touchAction='none';b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);a.hold(true);};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>a.hold(false);b.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();a.hold(true);}};b.onkeyup=b.onblur=()=>a.hold(false);}buttons.append(b);});}buttons.actions=actions;[...buttons.children].forEach((b,i)=>b.disabled=actions[i].disabled);
  }
+ function fitForkliftControls(){
+  if(current==='forklift'&&!hud.hidden){
+   const bottom=Math.ceil(hud.getBoundingClientRect().bottom);
+   document.body.style.setProperty('--forklift-hud-end',bottom+'px');
+  }
+ }
+ if(typeof ResizeObserver==='function')new ResizeObserver(fitForkliftControls).observe(hud);
+ window.addEventListener('resize',fitForkliftControls,{passive:true});
  setInterval(update,100);
 })();

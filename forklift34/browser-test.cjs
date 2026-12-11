@@ -55,20 +55,30 @@ const { chromium } = require('playwright');
       const run=(n,...input)=>{c.clear();input.forEach(k=>c.add(k));for(let i=0;i<n;i++)F.update(.02);c.clear();};
       const place=(x,z,yaw=0)=>{f.x=x;f.z=z;f.yaw=yaw;f.speed=0;player.position=[x,player.position[1],z];};
       const approach=(target,distance=.756)=>place(target.x-Math.sin(target.yaw)*distance,target.z-Math.cos(target.yaw)*distance,target.yaw);
-      const stage=F.snapshot(),first=stage.pallets[0];
-      if(stage.racks.length!==2||stage.bays.length!==3||stage.pallets.length<7)throw Error('Warehouse missing shelves, bays, or cargo');
-      run(190,'w');
-      const base=F.snapshot(),guardGap=base.pallets[0].z-base.z-.285-F.test.guard.maxZ*.48;
-      if(guardGap<-.001||guardGap>.012||!F.test.forkContact()||f.speed>.001)throw Error('Carriage did not stop at pallet face: '+guardGap);
+      const stage=F.snapshot(),first=stage.pallets.find(a=>!a.rack);
+      if(!first||stage.racks.length<2||stage.bays.length!==3||stage.pallets.length<7)throw Error('Warehouse missing shelves, bays, or cargo');
+      // The guard still clips motion at the visible pallet face if the load
+      // cannot move. A loose load is pushed instead of intersecting it.
+      approach(first,.84);
+      const end=F.test.local(0,.20),stopped=F.test.palletTravel(f.x+end[0],f.z+end[1],f.yaw);
+      if(!stopped.hit||F.test.palletOverlap(stopped.x,stopped.z,stopped.yaw)>.001)throw Error('Guard collision passed through pallet');
+      const pushed=F.test.pushCandidate(f.x+end[0],f.z+end[1],f.yaw);
+      if(!pushed||Math.hypot(pushed.x-first.x,pushed.z-first.z)<.025) {
+        // Runtime pushes are small substeps; check via normal ticks below.
+        run(35,'w');
+        const moved=F.snapshot().pallets.find(a=>a.id===first.id);
+        if(Math.hypot(moved.x-first.x,moved.z-first.z)<.05)throw Error('Ground pallet did not slide after a bump');
+      }
+      const base=F.snapshot(),loose=base.pallets.find(a=>a.id===first.id);
       run(35,'s');
-      if(f.z>base.z-.1)throw Error('Cannot back away from contact');
-      approach(first,1.06);f.lift=0;run(40,'e');
-      if(!F.snapshot().pallets[0].spill||f.carrying)throw Error('Shallow pickup did not spill');
+      if(Math.hypot(f.x-base.x,f.z-base.z)<.07)throw Error('Cannot back away from contact');
+      approach(loose,1.06);f.lift=0;run(40,'e');
+      if(!F.snapshot().pallets.find(a=>a.id===first.id).spill||f.carrying)throw Error('Shallow pickup did not spill');
       run(145,'s');
-      if(F.snapshot().pallets[0].spill)throw Error('Spilled load did not reset after backing away');
-      approach(first,1.6);f.lift=0;run(12,'w','shift');
+      if(F.snapshot().pallets.find(a=>a.id===first.id).spill)throw Error('Spilled load did not reset after backing away');
+      approach(loose,1.6);f.lift=0;run(12,'w','shift');
       if(!f.boosting||f.speed<=0)throw Error('Shift boost did not engage');
-      const different=[first,stage.pallets.find(a=>a.level===1),stage.pallets.find(a=>a.level===2)];
+      const different=[loose,stage.pallets.find(a=>a.level===1),stage.pallets.find(a=>a.level===2)];
       for(const [i,a] of different.entries()){
         approach(a);f.lift=Math.max(0,(a.y+.065)/.48-.075);run(20,'e');
         if(!f.carrying||f.loadWeight!==a.kg)throw Error('Could not lift on tier '+a.level);
@@ -80,7 +90,7 @@ const { chromium } = require('playwright');
         if(i<2&&f.delivered)throw Error('Finished before three deliveries');
       }
       if(!f.delivered||f.points<=0||$('forkliftResult34').hidden)throw Error('Missing three-pallet completion');
-      F.release();if(f.deliveredCount!==3)throw Error('Counted the same load twice');
+      if(F.release||f.deliveredCount!==3)throw Error('Manual release was exposed or a load counted twice');
       __walktest.render();
       const pixels=new Uint8Array(32*32*4);
       gl.readPixels(Math.floor(gl.drawingBufferWidth/2)-16,Math.floor(gl.drawingBufferHeight/2)-16,32,32,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
@@ -110,6 +120,6 @@ const { chromium } = require('playwright');
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     assert.equal(await page.evaluate(() => Forklift34.snapshot().speed), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS: entry/exit, guard stop, reverse, Shift, spill/recovery, three-tier pickup and deliveries, seated hands, reset, crowd exclusion, blur stop, and mobile bounds.');
+    console.log('PASS: entry/exit, guard stop, floor push, reverse, Shift, spill/recovery, three-tier pickup and deliveries, seated hands, reset, crowd exclusion, blur stop, and mobile bounds.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
