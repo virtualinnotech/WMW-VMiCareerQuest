@@ -28,7 +28,7 @@ const Forklift34 = (() => {
     area: null, points: 0, beaconTime: 0};
   const controls = new Set(), parts = [], textures = [], nodes = [], worlds = [];
   let json, parents, order, pallets=[], racks=[], bays=[], posts=[], pallet, destination, origin, panel, prompt, cube, drum, beacon, loading, groundPaint;
-  let statusesUntil=0,fenceCache=null;
+  let statusesUntil=0,fenceCache=null,shelfAsset=null;
   const displacedStaff=new Map();
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -262,6 +262,54 @@ const Forklift34 = (() => {
     }
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
   }
+  async function loadShelfAsset(){
+    // One small mesh and one baked texture, shared by every bay and both
+    // graphics tiers. The procedural rack is a fallback on slow connections.
+    const batches=[],textures=new Map();let triangles=0,vertices=0;
+    try{
+      const r=await fetch('./forklift34/warehouse-shelf.glb?v=1',{signal:AbortSignal.timeout(6500)});
+      if(!r.ok)throw Error('Shelf download unavailable ('+r.status+')');
+      const data=await r.arrayBuffer();
+      if(data.byteLength>384*1024)throw Error('Shelf exceeds the loading budget');
+      const {json:j,bin}=parseGLB(data);
+      const draws=[];
+      function visit(id,parent,depth=0){
+        if(depth>12)throw Error('Shelf hierarchy is too deep');
+        const n=j.nodes[id],m=mm(parent,trs(n));
+        if(n.mesh!==undefined)for(const primitive of j.meshes[n.mesh].primitives){
+          const count=j.accessors[(primitive.indices??primitive.attributes.POSITION)].count;
+          if((primitive.mode??4)!==4||count<3||count%3!==0)throw Error('Shelf must use triangle geometry');
+          triangles+=count/3;vertices+=j.accessors[primitive.attributes.POSITION].count;
+          if(triangles>2500||vertices>5000||draws.length>=3)throw Error('Shelf exceeds the render budget');
+          draws.push({primitive,m});
+        }
+        for(const c of n.children??[])visit(c,m,depth+1);
+      }
+      for(const id of j.scenes[j.scene??0].nodes)visit(id,IDENTITY);
+      if(!draws.length||j.images?.length>1)throw Error('Shelf requires a compact mesh and at most one image');
+      for(const {primitive:p,m} of draws){
+        const pos=accessor(j,bin,p.attributes.POSITION);
+        const indices=p.indices===undefined?Uint32Array.from({length:pos.length/3},(_,k)=>k):accessor(j,bin,p.indices);
+        const nor=p.attributes.NORMAL===undefined?geometryNormals(pos,indices):accessor(j,bin,p.attributes.NORMAL);
+        const uv=p.attributes.TEXCOORD_0===undefined?undefined:accessor(j,bin,p.attributes.TEXCOORD_0);
+        const coords=new Float32Array(pos.length*2),normal=normalMatrix(m);
+        for(let k=0;k<pos.length;k+=3){
+          coords.set(tp(m,pos[k],pos[k+1],pos[k+2]),k*2);
+          const x=nor[k],y=nor[k+1],z=nor[k+2];
+          coords.set(norm([normal[0]*x+normal[3]*y+normal[6]*z,normal[1]*x+normal[4]*y+normal[7]*z,normal[2]*x+normal[5]*y+normal[8]*z]),k*2+3);
+        }
+        const mat=j.materials?.[p.material]??{},pbr=mat.pbrMetallicRoughness??{},index=pbr.baseColorTexture?.index;
+        if(index!==undefined&&!textures.has(index))textures.set(index,await embeddedGLBTexture(j,bin,index,512));
+        batches.push(uploadBatch(coords,indices,{uv,color:pbr.baseColorFactor??[1,1,1,1],baseTexture:textures.get(index),
+          rough:pbr.roughnessFactor??.7,metal:pbr.metallicFactor??.15,doubleSided:mat.doubleSided===true}));
+      }
+      shelfAsset={batches,bytes:data.byteLength,triangles,vertices};
+    }catch(e){
+      for(const b of batches){for(const k of ['vbo','ibo','uvbo'])if(b[k])gl.deleteBuffer(b[k]);gl.deleteVertexArray(b.vao);}
+      for(const t of textures.values())releaseEmbeddedTexture(t);
+      console.warn('Using the built-in warehouse shelf:',e.message);
+    }finally{gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(null);}
+  }
   function reset() {
     if(f.mounted)exit();
     if(f.mounted)return;
@@ -295,7 +343,7 @@ const Forklift34 = (() => {
   async function init() {
     ui(); if(loading)return loading; if(f.model)return reset();
     f.status='loading';updateUI();
-    loading=(async()=>{try {await load();cube=createCube();beacon=createSphere();f.model=true;reset();}
+    loading=(async()=>{try {await Promise.all([load(),loadShelfAsset()]);cube=createCube();beacon=createSphere();f.model=true;reset();}
       catch(e){for(const {batch:b} of parts){for(const k of ['vbo','ibo','uvbo'])if(b[k])gl.deleteBuffer(b[k]);gl.deleteVertexArray(b.vao);}parts.length=0;for(const t of textures)releaseEmbeddedTexture(t);textures.length=0;f.status='error';f.error=e.message;updateUI();}
       finally {loading=null;}})();return loading;
   }
@@ -822,7 +870,7 @@ const Forklift34 = (() => {
   }
   function rackMeshes(r){
     const upright=[.042,.18,.32,1],angleSteel=[.46,.54,.60,1],ink=[.035,.054,.068,1],rail=[.89,.32,.061,1];
-    const steel=warehouseBatch('industrial-rack', (box,line)=>{
+    const steel=shelfAsset?.batches??warehouseBatch('industrial-rack', (box,line)=>{
       for(const x of [-RACK.postX,RACK.postX]){
         for(const z of [RACK.postFront,RACK.postBack]){
           box([x,RACK.height/2,z],[.074,RACK.height,.071],upright);
@@ -1028,7 +1076,7 @@ const Forklift34 = (() => {
     panel.innerHTML=`<h2 id="forkliftControlsTitle34">Forklift controls</h2>
       <p class="forklift-key-hint34">Hold a key or button. Arrow keys also drive and steer.</p>
       <div id="forkliftControls34" hidden><div class="forklift-drive-grid34" role="group" aria-label="Driving and fork controls"></div>
-      <div class="buttonRow"><button type="button" id="forkliftReset34">Restart challenge</button><button type="button" id="forkliftExit34"><kbd>T</kbd> Exit forklift</button></div></div>`;
+      <div class="buttonRow"><button type="button" id="forkliftReset34">Restart challenge</button><button type="button" id="forkliftExit34"><kbd>T</kbd> Exit forklift</button></div><p class="forklift-credit34"><a href="https://sketchfab.com/3d-models/worn-warehouse-shelf-4433c02e5d224bf998617ec8f282aa11" target="_blank" rel="noopener noreferrer">Worn Warehouse Shelf</a> by Arsen Ismailov (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), adapted for this game.</p></div>`;
     const style=document.createElement('style');
     style.textContent='#forkliftPanel34{position:fixed;right:12px;top:140px;width:260px;max-height:calc(100vh - 250px);overflow:auto;z-index:12;padding:12px;border-radius:6px;background:#172126ed;color:#f5f7f8}';
     document.head.append(style);document.body.append(panel);
@@ -1037,7 +1085,7 @@ const Forklift34 = (() => {
     document.body.append(result);
     style.textContent+='#forkliftResult34{position:fixed;top:145px;left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));z-index:16;background:#163c30;color:#fff;border:2px solid #7edda9;border-radius:6px;padding:20px;text-align:center}#forkliftResult34[hidden]{display:none}#forkliftResult34 strong{font-size:22px}#forkliftResultPoints34{font-size:28px;color:#ffdc64;margin:8px 0}#forkliftResultDetail34{font-size:12px;line-height:1.5}#forkliftResultClose34{position:absolute;right:5px;top:3px;padding:2px 7px}';
     $('forkliftResultClose34').onclick=()=>result.hidden=true;$('forkliftAgain34').onclick=()=>{reset();visit();};
-    style.textContent+='#forkliftPanel34:not([data-mounted="true"]){display:none!important}';
+    style.textContent+='#forkliftPanel34:not([data-mounted="true"]){display:none!important}#forkliftPanel34 .forklift-credit34{font-size:12px;line-height:1.35;margin:10px 0 0;color:inherit}#forkliftPanel34 .forklift-credit34 a{color:inherit;text-decoration:underline}';
     const driving=panel.querySelector('.forklift-drive-grid34');
     for(const [key,cap,label] of [
       ['w','W ↑','Forward'],['s','S ↓','Reverse'],['a','A ←','Steer left'],['d','D →','Steer right'],
@@ -1094,7 +1142,7 @@ const Forklift34 = (() => {
   }
   return {init,update,draw,visit,enter,exit,reset,seatedPose,seatedScale,invalidate,crowdObstacles,clearPracticeArea,
     blocksWalker,
-    get mounted(){return f.mounted;},snapshot:()=>({...f,model:!!f.model,grid:undefined,saved:undefined,pallet:pallet&&{...pallet},pallets:pallets.map(a=>({...a})),bays:bays.map(b=>({...b})),racks:racks.map(r=>({...r})),destination,origin}),
+    get mounted(){return f.mounted;},get shelfModel(){return shelfAsset?{bytes:shelfAsset.bytes,triangles:shelfAsset.triangles,vertices:shelfAsset.vertices,draws:shelfAsset.batches.length}:null;},snapshot:()=>({...f,model:!!f.model,grid:undefined,saved:undefined,pallet:pallet&&{...pallet},pallets:pallets.map(a=>({...a})),bays:bays.map(b=>({...b})),racks:racks.map(r=>({...r})),destination,origin}),
     test:{state:f,controls,socket,near,local,forkContact,insideArea,beaconLit,seatFit,palletOverlap,palletTravel,pushCandidate,fenceSections,warehousePlan,insertion,dropSpot,findPickup,cushion:CUSHION,guard:GUARD}};
 })();
 window.Forklift34=Forklift34;

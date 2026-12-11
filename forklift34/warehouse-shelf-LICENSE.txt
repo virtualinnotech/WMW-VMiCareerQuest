@@ -1,0 +1,10 @@
+Worn Warehouse Shelf — Arsen Ismailov (fdgasd7)
+Original: https://sketchfab.com/3d-models/worn-warehouse-shelf-4433c02e5d224bf998617ec8f282aa11
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptation for Virtual MiCareerQuest: retained the rack, omitted the original
+staging props and ground-level deck, resized the rack to fit the forklift
+and deck heights, and baked the finish to a smaller single color atlas.
+The adapted GLB is distributed under CC BY 4.0. This notice applies to
+warehouse-shelf.glb, not the game’s source or its other assets.

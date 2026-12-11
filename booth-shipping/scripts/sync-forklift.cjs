@@ -49,7 +49,7 @@ const mriDestination=path.resolve(__dirname,'../public/mri42');mkdirSync(mriDest
 for(const file of ['core.js','people.js','mri.js','mri.css','mri.glb','doctor.glb','doctor-runtime.glb','patient.glb','teaching-reference.png'])copyFileSync(path.resolve(__dirname,'../../mri42',file),path.join(mriDestination,file));
 const destination=path.resolve(__dirname,'../public/forklift34');
 mkdirSync(destination,{recursive:true});
-for(const file of ['forklift.js','forklift.glb'])copyFileSync(path.join(source,file),path.join(destination,file));
+for(const file of ['forklift.js','forklift.glb','warehouse-shelf.glb'])copyFileSync(path.join(source,file),path.join(destination,file));
 console.log('Forklift runtime and model copied into Cloudflare static assets.');
 const craneDestination=path.resolve(__dirname,'../public/crane39');mkdirSync(craneDestination,{recursive:true});
 for(const file of ['core.js','crane.js','crane.glb','pipes.glb','building_construction.glb'])copyFileSync(path.resolve(__dirname,'../../crane39',file),path.join(craneDestination,file));
