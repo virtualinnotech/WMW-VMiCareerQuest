@@ -20,6 +20,10 @@ window.Journey166=(()=>{
  let journey=null;try{journey=JSON.parse(store.get(LOCAL)||'null');if(!journey?.code)journey=null;}catch(e){journey=null;}
  // Nothing is saved until the student has confirmed who they are (ready), so a
  // computer never overwrites a journey continued somewhere else since.
+ let venueReady=false,playSession=null;
+ const PLAY_TIME_NOTICE='Fair organizers can see your progress and how long the game stays open.';
+ const PLAY_PREFIX='mcqPlay166:',PLAY_API='/api/journey/playtime',PLAY_CHECKPOINT=30000,PLAY_RETENTION=60*864e5;
+ const playOutbox=new Map(),playRequests=new Set();
  let lastSent=null,timer=0,sending=false,ready=false,status=journey?'saved':'none',finished=false,active=false,overlay,card,chip,onDone=null,pausedBefore=false;
 
  const skip=()=>!STANDALONE_MODE||employerModeParams()||/[?&](diagnose=|journey=0)/.test(location.search)||store.get('mcqJourneySkip166')==='1';
@@ -50,6 +54,59 @@ window.Journey166=(()=>{
   finally{sending=false;}
  }
 
+ // ---- cumulative time with the fair open (separate from progress saves) ----
+ // An absolute interval is safe to retry, including when a close beacon and
+ // the next login both send it. No names, activity trail or device IDs.
+ const playKey=(code,id)=>PLAY_PREFIX+code+':'+id;
+ function sendPlay(row,beacon=false){
+  const key=playKey(row.code,row.sessionId),body=JSON.stringify(row);
+  if(beacon){
+   try{if(navigator.sendBeacon?.(PLAY_API,new Blob([body],{type:'application/json'})))return;}catch(e){}
+  }else if(playRequests.has(key))return;
+  playRequests.add(key);
+  fetch(PLAY_API,{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true})
+   .then(r=>{
+    // A deleted/expired journey can never accept this pending checkpoint.
+    if(!r.ok&&r.status!==400&&r.status!==410)return;
+    if((playOutbox.get(key)?.endedAt||0)<=row.endedAt)playOutbox.delete(key);
+    try{const saved=JSON.parse(store.get(key)||'null');if(saved&&saved.endedAt<=row.endedAt)store.set(key,null);}catch(e){}
+   }).catch(()=>{}).finally(()=>playRequests.delete(key));
+ }
+ function retryPlay(code){
+  const prefix=PLAY_PREFIX+code+':',pending=new Map(playOutbox),expired=[];
+  try{
+   for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);if(!key?.startsWith(PLAY_PREFIX))continue;
+    let item;try{item=JSON.parse(store.get(key)||'null');}catch(e){}
+    if(!Number.isSafeInteger(item?.endedAt)||item.endedAt<Date.now()-PLAY_RETENTION){expired.push(key);continue;}
+    if(key.startsWith(prefix)&&item.code===code&&item.endedAt>(pending.get(key)?.endedAt||0))pending.set(key,item);
+   }
+   for(const key of expired){store.set(key,null);playOutbox.delete(key);}
+  }catch(e){}
+  for(const [key,row] of pending)if(key.startsWith(prefix)&&row.endedAt>=Date.now()-PLAY_RETENTION)sendPlay(row);
+ }
+ function startPlay(){
+  if(!venueReady||!ready||finished||!journey||playSession||skip())return;
+  const words=crypto.getRandomValues(new Uint32Array(4));
+  const sessionId=[...words].map(n=>n.toString(16).padStart(8,'0')).join('');
+  playSession={code:journey.code,sessionId,startedAt:Date.now()};
+  retryPlay(journey.code);
+ }
+ function checkpointPlay({stop=false,beacon=false}={}){
+  if(!playSession)return;
+  const s=playSession;if(stop)playSession=null;
+  // Closing, switching student, and restarting produce distinct intervals.
+  // Hidden tabs are still open, per the meaning of "Time in game."
+  const endedAt=Date.now(),key=playKey(s.code,s.sessionId);
+  if(endedAt<=s.startedAt||endedAt<=(playOutbox.get(key)?.endedAt||0))return;
+  const row={...s,endedAt};playOutbox.set(key,row);store.set(key,JSON.stringify(row));sendPlay(row,beacon);
+ }
+ setInterval(()=>{if(!ready||!journey||skip())return;checkpointPlay();retryPlay(journey.code);},PLAY_CHECKPOINT);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')checkpointPlay({beacon:true});});
+ addEventListener('pagehide',()=>checkpointPlay({stop:true,beacon:true}));
+ addEventListener('pageshow',e=>{if(e.persisted)startPlay();});
+ addEventListener('online',()=>{if(ready&&journey&&!skip()){checkpointPlay();retryPlay(journey.code);}});
+
  // ---- screens ----
  const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v);}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k);return e;};
  const button=(label,onclick,cls='')=>h('button',{type:'button',class:'j-btn '+cls,onclick},label);
@@ -78,7 +135,7 @@ window.Journey166=(()=>{
  }
  function welcomeBack(){
   show(h('p',{class:'j-eyebrow'},'Welcome back'),h('h2',{},'Hi, '+journey.firstName+' '+journey.lastInitial+'.!'),
-   h('p',{},journey.school+' · journey code '+pretty(journey.code)),
+   h('p',{},journey.school+' · journey code '+pretty(journey.code)),h('p',{class:'j-small'},PLAY_TIME_NOTICE),
    h('div',{class:'j-actions'},button('Continue my journey',continueHere,'primary'),button('Not you? Start a new journey',confirmSwitch)),
    h('p',{class:'j-small'},link('Use a different code',continueForm)));
  }
@@ -94,7 +151,7 @@ window.Journey166=(()=>{
  }
  function startForm(){
   show(h('p',{class:'j-eyebrow'},'Start my journey'),h('h2',{},'Tell us who you are'),
-   h('p',{},'Your name and school only help your teacher find your code if you ever forget it.'),
+   h('p',{},'Your name and school help your teacher find your code. '+PLAY_TIME_NOTICE),
    form([field('First name',{name:'firstName',autocomplete:'given-name',maxlength:'30',required:true}),
     field('Last name',{name:'lastName',autocomplete:'family-name',maxlength:'40',required:true}),
     field('School',{name:'school',autocomplete:'organization',maxlength:'80',required:true})],
@@ -114,7 +171,7 @@ window.Journey166=(()=>{
    h('div',{class:'j-actions'},copyButton(),button('I\'ve saved my code',()=>finishSetup(false),'primary')));
  }
  function continueForm(){
-  show(h('p',{class:'j-eyebrow'},'Continue my journey'),h('h2',{},'Type your code'),
+  show(h('p',{class:'j-eyebrow'},'Continue my journey'),h('h2',{},'Type your code'),h('p',{class:'j-small'},PLAY_TIME_NOTICE),
    form([field('Journey code',{name:'code',placeholder:'K7PQ-2MXD',autocapitalize:'characters',autocomplete:'off',spellcheck:'false',maxlength:'12',required:true})],
    'Continue',async(f,error)=>{
     const code=f.elements.code.value.toUpperCase().replace(/[^0-9A-Z]/g,'');
@@ -122,7 +179,7 @@ window.Journey166=(()=>{
     let r;try{r=await fetch('/api/journey?code='+code,{cache:'no-store'});}catch(e){error.textContent='The fair server can\'t be reached. Check the internet and try again.';return;}
     const body=await r.json().catch(()=>({}));if(!r.ok){error.textContent=body.error||'Something went wrong. Try again.';return;}
     // Switch to the new code before its progress arrives, so nothing saves under the old one.
-    clearTimeout(timer);ready=false;remember({code:body.code,firstName:body.firstName,lastInitial:body.lastInitial,school:body.school});apply(body.data);lastSent=payload();store.set(PENDING,null);setStatus('saved');
+    checkpointPlay({stop:true});clearTimeout(timer);ready=false;remember({code:body.code,firstName:body.firstName,lastInitial:body.lastInitial,school:body.school});apply(body.data);lastSent=payload();store.set(PENDING,null);setStatus('saved');
     finishSetup(true);toast('Welcome back, '+body.firstName+'! Your progress is back.');
    },journey?welcomeBack:choose),
    h('p',{class:'j-small'},'Forgot your code? Ask your teacher or a fair organizer.'));
@@ -130,10 +187,10 @@ window.Journey166=(()=>{
  function confirmSwitch(){
   show(h('p',{class:'j-eyebrow'},'New student'),h('h2',{},'Start a new journey?'),
    h('p',{},'This computer will forget '+journey.firstName+'\'s progress. It stays saved under code '+pretty(journey.code)+'.'),
-   h('div',{class:'j-actions'},button('Yes, start a new journey',async()=>{await flush();ready=false;remember(null);apply(null);store.set(PENDING,null);lastSent=null;setStatus('none');startForm();},'primary'),button('Cancel',active&&!onDone?panel:welcomeBack)));
+   h('div',{class:'j-actions'},button('Yes, start a new journey',async()=>{checkpointPlay({stop:true});await flush();ready=false;remember(null);apply(null);store.set(PENDING,null);lastSent=null;setStatus('none');startForm();},'primary'),button('Cancel',active&&!onDone?panel:welcomeBack)));
  }
  // Returning students skip the tour; a new journey gets it.
- function finishSetup(returning){if(returning)store.set(KEYS.tour,'1');finished=false;ready=!!journey;queue(500);done();}
+ function finishSetup(returning){if(returning)store.set(KEYS.tour,'1');finished=false;ready=!!journey;startPlay();queue(500);done();}
  // leaving: opened as the tab closes, behind the browser's "Leave site?" box,
  // whose own wording can't be changed.
  function panel(leaving){
@@ -147,10 +204,10 @@ window.Journey166=(()=>{
    h('p',{class:'j-small'},link('Not you? Switch student',confirmSwitch)));
  }
  function finishToday(){
-  flush();finished=true;
+  checkpointPlay({stop:true});flush();finished=true;
   show(h('p',{class:'j-eyebrow'},'See you next time'),h('h2',{},'Your progress is saved'),codeBox(),
    h('p',{},'Use this code to keep going on any computer. You can close this tab now.'),
-   h('div',{class:'j-actions'},copyButton(),button('Keep playing',()=>{finished=false;hide();},'primary')));
+   h('div',{class:'j-actions'},copyButton(),button('Keep playing',()=>{finished=false;startPlay();hide();},'primary')));
  }
 
  function ensureUI(){
@@ -206,7 +263,7 @@ window.Journey166=(()=>{
  // A new journey for this student and character. A journey already on this
  // computer is sent first and stays saved under its own code.
  async function startNew(student,character){
-  if(journey){await flush();clearTimeout(timer);ready=false;remember(null);}
+  if(journey){checkpointPlay({stop:true});await flush();clearTimeout(timer);ready=false;remember(null);}
   apply(null);store.set(PENDING,null);store.set(KEYS.character,character);
   let r;try{r=await fetch('/api/journey/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...student,data:collect(),percent:0})});}catch(e){return {offline:true};}
   const body=await r.json().catch(()=>({}));if(!r.ok)return r.status>=500?{offline:true}:{error:body.error||'Something went wrong. Try again.'};
@@ -216,7 +273,7 @@ window.Journey166=(()=>{
  async function resumeCode(code){
   let r;try{r=await fetch('/api/journey?code='+code,{cache:'no-store'});}catch(e){return {error:'The fair server can\'t be reached. Check the internet and try again.'};}
   const body=await r.json().catch(()=>({}));if(!r.ok)return {error:body.error||'Something went wrong. Try again.'};
-  clearTimeout(timer);ready=false;remember({code:body.code,firstName:body.firstName,lastInitial:body.lastInitial,school:body.school});apply(body.data);lastSent=payload();store.set(PENDING,null);setStatus('saved');
+  checkpointPlay({stop:true});clearTimeout(timer);ready=false;remember({code:body.code,firstName:body.firstName,lastInitial:body.lastInitial,school:body.school});apply(body.data);lastSent=payload();store.set(PENDING,null);setStatus('saved');
   return {firstName:body.firstName};
  }
  // This computer's journey: send its unsent changes, or take the server's newer copy.
@@ -230,15 +287,15 @@ window.Journey166=(()=>{
   // Called once the venue has loaded, before the screen tour. With the home
   // page, the student already started or resumed a journey there.
   begin(next){
-   if(skip()){next();return;}ensureUI();renderChip();
-   if(window.Home179&&!Home179.skipped){const before=state.paused;state.paused=true;Home179.done.then(r=>{state.paused=before;keys.clear();lastTime=performance.now();if(r?.welcome)toast(r.welcome);next();});return;}
+   if(skip()){next();return;}venueReady=true;ensureUI();renderChip();
+   if(window.Home179&&!Home179.skipped){const before=state.paused;state.paused=true;Home179.done.then(r=>{state.paused=before;keys.clear();lastTime=performance.now();startPlay();if(r?.welcome)toast(r.welcome);next();});return;}
    onDone=next;if(journey)welcomeBack();else choose();
   },
   get local(){return journey?{...journey}:null;},
   startNew,resume:resumeCode,continueLocal,
-  withoutSaving(character){clearTimeout(timer);ready=false;remember(null);store.set(KEYS.character,character);},
+  withoutSaving(character){checkpointPlay({stop:true});clearTimeout(timer);ready=false;remember(null);store.set(KEYS.character,character);},
   // Start saving: the student has confirmed who they are on the home page.
-  adopt(returning){if(returning)store.set(KEYS.tour,'1');finished=false;ready=!!journey;queue(500);},
+  adopt(returning){if(returning)store.set(KEYS.tour,'1');finished=false;ready=!!journey;startPlay();queue(500);},
   saveSoon:()=>queue(),
   open:()=>panel(),
   get code(){return journey?.code||null;},get prettyCode(){return journey?pretty(journey.code):null;},

@@ -20,11 +20,29 @@ export async function onRequestGet(context) {
     return [like, like, like, like.replace(/-/g, '').toUpperCase(), w.toUpperCase()];
   });
   const { results } = await env.DB
-    .prepare(`SELECT code, first_name, last_initial, last_name, school, percent, created_at, updated_at FROM journeys ${where ? 'WHERE ' + where : ''} ORDER BY updated_at DESC LIMIT ${LIMIT}`)
+    // Sum the union of intervals, not their raw durations. A student who
+    // opens the same journey in two tabs/devices is not counted twice.
+    .prepare(`WITH picked AS (
+      SELECT code, first_name, last_initial, last_name, school, percent, created_at, updated_at
+      FROM journeys ${where ? 'WHERE ' + where : ''} ORDER BY updated_at DESC LIMIT ${LIMIT}
+    ), running AS (
+      SELECT p.code, p.started_ms, p.ended_ms, MAX(p.ended_ms) OVER (
+        PARTITION BY p.code ORDER BY p.started_ms, p.session_id
+        ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+      ) AS prev_end
+      FROM picked JOIN journey_play_sessions p ON p.code = picked.code
+    ), totals AS (
+      SELECT code, SUM(MAX(0, ended_ms - MAX(started_ms, COALESCE(prev_end, started_ms)))) AS play_time_ms
+      FROM running GROUP BY code
+    )
+    SELECT picked.*, totals.play_time_ms FROM picked LEFT JOIN totals USING (code)
+    ORDER BY picked.updated_at DESC`)
     .bind(...args)
     .all();
   const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM journeys').first();
-  return json({ ok: true, total: total?.n ?? 0, limit: LIMIT, journeys: results });
+  const response = json({ ok: true, total: total?.n ?? 0, limit: LIMIT, journeys: results });
+  response.headers.set('cache-control', 'private, no-store');
+  return response;
 }
 
 // Deletes students and their progress for good: { codes: ['MZ4RZFDP', ...] }.

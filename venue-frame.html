@@ -13,7 +13,7 @@ for(const name of ['localStorage','sessionStorage'])try{window[name].getItem('mc
 <script src="./desktop141/device.js?v=141"></script>
 <link rel="stylesheet" href="./loading155/loading.css?v=158">
 <link rel="stylesheet" href="./home179/home.css?v=20261207-roster16">
-<link rel="stylesheet" href="./informational-glass.css?v=20261209-mission-scroll1">
+<link rel="stylesheet" href="./informational-glass.css?v=20261211-directory">
 <script defer src="./informational-glass-optics.js?v=20261209-lens2"></script>
 <link rel="preload" as="image" href="./loading155/art/front-entrance.webp">
 <link rel="preload" as="image" href="./loading155/title158.png">
@@ -177,7 +177,7 @@ body>header .brand img.brand-virtual179{width:auto;height:52px;aspect-ratio:3092
  </div><div id="spinner" hidden></div>
 </div>
 <script>Loading155.mount();</script>
-<script src="./home179/home.js?v=20261207-idle"></script>
+<script src="./home179/home.js?v=20261211-playtime"></script>
 <script>Home179.mount();</script>
 
 <div id="skillHud" aria-hidden="true"><div id="skillHudRows"></div></div>
@@ -1930,29 +1930,48 @@ const HUB_CENTER=[33.6,0],HUB_SECTORS={
  'Information Technology':{color:'#7665a7',goal:[-8.7,8.4],description:'In the separate IT room across the Grand Gallery, not one of the four main-hall sectors. Look for the microchip and server display.'},
  'Hospitality':{color:'#ed792d',goal:HospitalityCore140.sector().entry,floor:HospitalityCore140.floor,description:'On Level 2 in the glass river-view gallery. Take the narrow escalator beneath the Hospitality room, along the IT wall. It arrives directly in the sector.'}
 };
-let hubDialog=null,hubRouteBatch=null,hubRoute=null,hubDestination=null,hubPauseBefore=false,hubLastFocus=null,hubGridCache=null;
+let hubDialog=null,hubRouteBatch=null,hubRoute=null,hubDestination=null,hubPauseBefore=false,hubGridCache=null,hubRouteRequest=0,hubRoutePending=false;
 function hubNear(){return state.ready&&!state.ghost&&!state.overview&&Math.hypot(player.position[0]-HUB_CENTER[0],player.position[2]-HUB_CENTER[1])<3.5;}
-function hubClearRoute(){if(hubRouteBatch&&typeof freeBatch==='function')freeBatch(hubRouteBatch);hubRouteBatch=null;hubRoute=null;if($('hubRouteStatus'))$('hubRouteStatus').hidden=true;}
-function hubNormalize(s){return String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}
-function hubAnswer(question){
- const q=hubNormalize(question),companies=[...shippedBooths.values()];
- const exact=companies.filter(r=>q.includes(hubNormalize(r.name))&&hubNormalize(r.name).length>2);
- if(exact.length===1){const r=exact[0],p=shipmentApproach(r);return {text:r.name+' is in '+r.industry+'. The route leads to a clear standing point in front of its booth.',dest:p?{name:r.name,goal:[p.point[0],p.point[2]],floor:sectorFloorHeight(r.industry),boothId:r.id}:null,employers:[r.id]};}
- if(/restroom|bathroom|toilet/.test(q))return{text:'Restroom locations have not been mapped in this prototype. Please ask an onsite event volunteer; I will not guess a location.'};
- if(/schedule|hours|what time|lunch|bus time|closing/.test(q))return{text:'Event times and schedules have not been added to this local venue. Check with the event organizers or the entrance information table.',dest:{name:'Entrance information table',goal:[1.85,27.7]}};
- if(/check in|registration|welcome table/.test(q))return{text:'The long information table is along the right-hand wall just inside the main building entrance, in the Grand Gallery.',dest:{name:'Entrance information table',goal:[1.85,27.7]}};
- if(/entrance|exit|outside|leave/.test(q))return{text:'Return to the Grand Gallery and follow it to the front glass doors. This route leads to the front vestibule; it is not an emergency evacuation plan.',dest:{name:'Front entrance',goal:[0,34.2]}};
- let sector=null;
- if(/hospitality|hotel|tourism|travel|culinary/.test(q))sector='Hospitality';else if(/manufactur|gear|robot|machin/.test(q))sector='Manufacturing';else if(/health|medical|heart|nurs|dna/.test(q))sector='Health Science';else if(/agri|farm|plant|garden|food/.test(q))sector='Agribusiness';else if(/construction|hardhat|hard hat|hammer|building trades/.test(q))sector='Construction';else if(/\b(it|tech|technology|computer|software|cyber)\b/.test(q))sector='Information Technology';
- if(sector){const s=HUB_SECTORS[sector],rs=companies.filter(r=>r.industry===sector);return{text:sector+': '+s.description+' '+rs.length+' employer booth'+(rs.length===1?' is':'s are')+' currently loaded in this sector.',dest:{name:sector,goal:s.goal,floor:s.floor},employers:rs.map(r=>r.id)};}
- if(/control|walk|move|keyboard/.test(q))return{text:'W/S walk forward and backward. A/D turn. Hold Shift to walk faster. Drag the view to look around; scroll to zoom. V switches first person and third person. At this hub, E opens information. Escape closes this panel.'};
- if(/logo|spin|animation|motion|rotate/.test(q))return{text:'The MiCareerQuest crown and Information crown rotate independently above this desk. Test settings > Animate sculptures pauses or resumes them along with the robot arm and DNA. A reduced-motion browser preference starts them paused.'};
- if(/employer|compan|booth|business|search|find/.test(q)){
-  const words=q.split(' ').filter(w=>w.length>2&&!['employer','employers','company','companies','booth','booths','where','find','search','the','for','can','business','show','all'].includes(w));
-  const rs=companies.filter(r=>!words.length||words.every(w=>hubNormalize(r.name).includes(w)));
-  return{text:rs.length?rs.length+' matching employer booth'+(rs.length===1?'':'s')+' in this local venue. Select a company below to get a route.':'No matching employer is loaded in this venue session. Try the exact company name or select an industry.',employers:rs.map(r=>r.id)};
+const HUB_PROXIMITY_IDS=[
+ 'hubPrompt','staffPrompt','boothMedia162Prompt','challengePrompt38','dronePrompt44','farmPrompt36',
+ 'ambulancePrompt35','forkliftPrompt34','cranePrompt39','robotPrompt37','weldPrompt43',
+ 'mriPrompt42','hibachiPrompt145','hotelPrompt146','pcPrompt66','rivianPrompt147'
+];
+function hubStackProximity(){
+ const route=$('hubRouteStatus');
+ if(!route||route.hidden)return;
+ const h=route.getBoundingClientRect().height+'px';
+ if(document.body.style.getPropertyValue('--hub-route-height')!==h)document.body.style.setProperty('--hub-route-height',h);
+ let offset=0;
+ for(const id of HUB_PROXIMITY_IDS){
+  const element=$(id);
+  if(!element||element.hidden||!element.getClientRects().length)continue;
+  const next=offset+'px',height=element.getBoundingClientRect().height;
+  if(element.style.getPropertyValue('--hub-proximity-offset')!==next)element.style.setProperty('--hub-proximity-offset',next);
+  offset+=Math.ceil(height)+8;
  }
- return{text:'I can help you find the six industry sectors, locate a company currently loaded in this venue, return to the entrance, or use the walking controls. This is a local navigation guide, not an online AI chat. Try: Where is Health Science?'};
+}
+function hubClearRoute(){
+ if(hubRouteBatch&&typeof freeBatch==='function')freeBatch(hubRouteBatch);
+ hubRouteBatch=null;hubRoute=null;document.body.classList.remove('hub-route-active');
+ if($('hubRouteStatus'))$('hubRouteStatus').hidden=true;
+}
+function hubRouteError(error){
+ console.warn('Venue route unavailable',error);
+ hubClearRoute();toast('Walking route unavailable. Open the directory to try another destination.');
+}
+function hubNormalize(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}
+function hubSector(name){
+ const sector=HUB_SECTORS[name];return sector?{name,goal:sector.goal,floor:sector.floor,description:sector.description}:null;
+}
+function hubBooth(id){
+ const r=shippedBooths.get(id);
+ return r?{name:r.name,boothId:r.id,description:r.industry+' · Employer booth'}:null;
+}
+function hubResolveDestination(dest){
+ if(!dest?.boothId)return dest;
+ const r=shippedBooths.get(dest.boothId),a=r&&shipmentApproach(r);
+ return a?{...dest,goal:[a.point[0],a.point[2]],floor:sectorFloorHeight(r.industry)}:null;
 }
 // Conservative walkable grid built from the actual collision objects, not a straight
 // line through booths. Coordinates cover the gallery, main hall, IT and vestibule.
@@ -1964,12 +1983,130 @@ function hubGrid(){
  for(const o of colliders){if(o.boundary||o.hi[1]<floorHeightAt((o.lo[0]+o.hi[0])/2,(o.lo[2]+o.hi[2])/2)+.115||o.lo[1]>floorHeightAt((o.lo[0]+o.hi[0])/2,(o.lo[2]+o.hi[2])/2)+.74||o.kind==='entryStairTread'||o.kind==='entryAccessRamp')continue;const a=Math.max(0,Math.ceil((o.lo[0]-inflate-x0)/step)),b=Math.min(nx-1,Math.floor((o.hi[0]+inflate-x0)/step)),c=Math.max(0,Math.ceil((o.lo[2]-inflate-z0)/step)),d=Math.min(nz-1,Math.floor((o.hi[2]+inflate-z0)/step));if(a>b||c>d)continue;for(let z=c;z<=d;z++)for(let x=a;x<=b;x++)blocked[z*nx+x]=1;}
  hubGridCache={key,step,x0,z0,nx,nz,blocked};return hubGridCache;
 }
+/* Guide routes prefer public circulation, not the fastest line between booth
+   footprints. The search still uses the live, inflated collision grid. */
+function hubGroundProfile(grid){
+ if(grid.wayfinding)return grid.wayfinding;
+ const {nx,nz,step,x0,z0,blocked}=grid,regions=new Uint8Array(nx*nz),lane=new Float32Array(nx*nz);
+ const sectors=Object.entries(ZONES).filter(([name])=>name!=='Hospitality'),gateCenters=new Map();
+ for(const gate of DISCOVERY_LAYOUT.gates){
+  if(!gate.side.match(/north|south/))continue;
+  const id=sectors.findIndex(([name])=>name===gate.industry)+1;
+  if(id)gateCenters.set(id,gate.center);
+ }
+ // For the two building walls, find door openings from the collision map at
+ // both faces, then allow a narrow centered crossing rather than a doorway edge.
+ function doors(wall,minZ,maxZ,depth){
+  const cols=[...Array(nx).keys()].filter(x=>Math.abs(x0+x*step-wall)<=depth);
+  const openings=[];let first=-1;
+  for(let j=0;j<=nz;j++){
+   const z=z0+j*step,open=j<nz&&z>=minZ&&z<=maxZ&&cols.every(x=>!blocked[j*nx+x]);
+   if(open){if(first<0)first=j;}
+   else if(first>=0){if(j-first>=2)openings.push(z0+(first+j-1)*step/2);first=-1;}
+  }
+  return openings;
+ }
+ function wallCenters(wall,authored,minZ,maxZ){
+  const detected=doors(wall,minZ,maxZ,.52);
+  const mid=Math.round((wall-x0)/step);
+  const passAt=z=>{const row=Math.round((z-z0)/step);return [-1,0,1].every(x=>!blocked[row*nx+mid+x]);};
+  return authored.flatMap(center=>{
+   if(passAt(center))return [center];
+   const openings=detected.filter(z=>Math.abs(z-center)<2);
+   return openings.length?[openings.sort((a,b)=>Math.abs(a-center)-Math.abs(b-center))[0]]:[];
+  });
+ }
+ const hallDoors=wallCenters(5.12,[-18,0,18],-20,20);
+ const itDoors=wallCenters(-5.14,[-8.4,8.4],-12.5,12.5);
+ for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){
+  const x=x0+ix*step,z=z0+iz*step,id=iz*nx+ix;
+  const sector=sectors.findIndex(([name,b])=>x>=b.min[0]&&(name==='Information Technology'?x< -5.14:x<=b.max[0])&&z>=b.min[1]&&z<=b.max[1]);
+  regions[id]=sector+1;
+  if(sector>=0)continue;
+  // Major east-west aisle, center crosses and the middle of the Grand Gallery.
+  const center=x>=9?(Math.abs(z)<=3.6?Math.abs(z):Math.abs(x-33.6)):x>=5.35?Math.abs(x-7.15):x>=-5.14?Math.abs(x):0;
+  lane[id]=Math.min(2.6,center)*.55;
+ }
+ return grid.wayfinding={regions,lane,hallDoors,itDoors,gateCenters};
+}
+function hubStudentGrid(grid,start,goal){
+ const {regions,lane,hallDoors,itDoors,gateCenters}=hubGroundProfile(grid);
+ const {nx,nz,x0,z0,step}=grid;
+ const cell=p=>{const x=Math.round((p[0]-x0)/step),z=Math.round((p[1]-z0)/step);return x>=0&&x<nx&&z>=0&&z<nz?z*nx+x:-1;};
+ const a=regions[cell(start)]??0,b=regions[cell(goal)]??0,allowed=new Set([a,b]);
+ if(!a||a!==b)allowed.add(0);
+ const blocked=grid.blocked.slice();
+ for(let i=0;i<blocked.length;i++)if(!allowed.has(regions[i]))blocked[i]=1;
+ const near=(values,z,limit)=>!values.length||values.some(k=>Math.abs(k-z)<=limit);
+ const edge=(i,j)=>{
+  const x=x0+(i%nx)*step,X=x0+(j%nx)*step,z=z0+Math.floor(i/nx)*step,Z=z0+Math.floor(j/nx)*step;
+  const midZ=(z+Z)/2,midX=(x+X)/2;
+  const r=regions[i],s=regions[j];
+  if(r!==s){
+   if(r&&s)return false;
+   const gate=gateCenters.get(r||s);
+   if(gate&&(Math.abs(midX-gate[0])>.43||Math.abs(midZ-gate[1])>.40))return false;
+  }
+  if((x<5.12)!==(X<5.12)&&!near(hallDoors,midZ,.44))return false;
+  if((x< -5.14)!==(X< -5.14)&&Math.abs(midZ)<12.6&&!near(itDoors,midZ,.40))return false;
+  return true;
+ };
+ const lineCheck=(a,b)=>{
+  for(const [wall,centers] of [[5.12,hallDoors],[-5.14,itDoors]]){
+   if((a[0]<wall)===(b[0]<wall))continue;
+   const z=a[1]+(b[1]-a[1])*(wall-a[0])/(b[0]-a[0]);
+   if(wall<0&&Math.abs(z)>=12.6)continue; // Hospitality's separate access.
+   if(!near(centers,z,.46))return false;
+  }
+  return true;
+ };
+ return {...grid,blocked,edge,lane,cell,lineCheck};
+}
+function hubUpperGrid(g){
+ const cell=p=>{const x=Math.round((p[0]-g.x0)/g.step),z=Math.round((p[1]-g.z0)/g.step);return x>=0&&x<g.nx&&z>=0&&z<g.nz?z*g.nx+x:-1;};
+ return {...g,cell,edge:()=>true,lane:new Uint8Array(g.blocked.length)};
+}
+function hubSmoothRoute(points,g){
+ const {nx,blocked,edge,cell,step,lane,lineCheck}=g;
+ function segment(a,b){
+  if(lineCheck&&!lineCheck(a,b))return Infinity;
+  const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(step*.24)));
+  let prev=cell(a),worst=0;
+  if(prev<0||blocked[prev])return Infinity;
+  for(let i=1;i<=n;i++){
+   const t=i/n,id=cell([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+   if(id<0||blocked[id])return Infinity;
+   if(id!==prev){
+    if(!edge(prev,id))return Infinity;
+    const ax=prev%nx,bx=id%nx,ay=Math.floor(prev/nx),by=Math.floor(id/nx);
+    if(ax!==bx&&ay!==by&&(blocked[ay*nx+bx]||blocked[by*nx+ax]))return Infinity;
+    prev=id;
+   }
+   worst=Math.max(worst,lane[id]);
+  }
+  return worst;
+ }
+ // Shortcut only inside the same collision/portal policy, without pulling a
+ // centered aisle run toward its edges. Limit lookahead for linear-time work.
+ const out=[points[0]];
+ for(let i=0;i<points.length-1;){
+  let best=i+1,worst=lane[cell(points[i])];
+  for(let j=i+1;j<=Math.min(i+34,points.length-1);j++){
+   worst=Math.max(worst,lane[cell(points[j])]);if(segment(points[i],points[j])<=worst+.22)best=j;
+  }
+  out.push(points[best]);i=best;
+ }
+ return out;
+}
 function hubPlanRoute(start,goal,toFloor,fromFloor=player.position[1]-PHYSICS.radii[1]){
- const goalFloor=toFloor??(HospitalityCore140.inside(...goal)?HospitalityCore140.floor:INTERIOR_FLOOR_HEIGHT),route=Hospitality140.route(start,goal,fromFloor,goalFloor,hubSolveGrid);
+ const goalFloor=toFloor??(HospitalityCore140.inside(...goal)?HospitalityCore140.floor:INTERIOR_FLOOR_HEIGHT),route=Hospitality140.route(start,goal,fromFloor,goalFloor,(a,b,upGrid)=>{
+  const g=upGrid?hubUpperGrid(upGrid):hubStudentGrid(hubGrid(),a,b);
+  return hubSolveGrid(a,b,g);
+ });
  return route?{...route,goalFloor}:null;
 }
 function hubSolveGrid(start,goal,g=hubGrid()){
- const {nx,nz,step,x0,z0,blocked}=g;
+ const {nx,nz,step,x0,z0,blocked,edge,lane}=g;
  const point=id=>[x0+(id%nx)*step,z0+Math.floor(id/nx)*step];
  function closest(p){const ix=Math.round((p[0]-x0)/step),iz=Math.round((p[1]-z0)/step);let best=null,dist=1.05;for(let z=Math.max(0,iz-4);z<=Math.min(nz-1,iz+4);z++)for(let x=Math.max(0,ix-4);x<=Math.min(nx-1,ix+4);x++){const id=z*nx+x;if(blocked[id])continue;const q=point(id),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<dist){best=id;dist=d;}}return best;}
  const s=closest(start),end=closest(goal);if(s===null||end===null)return null;
@@ -1977,27 +2114,134 @@ function hubSolveGrid(start,goal,g=hubGrid()){
  function push(id,f){let i=heap.length;heap.push([id,f]);while(i>0){const p=(i-1)>>1;if(heap[p][1]<=f)break;[heap[i],heap[p]]=[heap[p],heap[i]];i=p;}}
  function pop(){const r=heap[0],tail=heap.pop();if(heap.length){heap[0]=tail;let i=0;while(true){let c=i*2+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][1]<heap[c][1])c++;if(heap[i][1]<=heap[c][1])break;[heap[i],heap[c]]=[heap[c],heap[i]];i=c;}}return r[0];}
  const ex=end%nx,ez=Math.floor(end/nx);push(s,0);let found=false;
- while(heap.length){const id=pop();if(closed[id])continue;closed[id]=1;if(id===end){found=true;break;}const x=id%nx,z=Math.floor(id/nx);for(const[dx,dz]of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]){const xx=x+dx,zz=z+dz;if(xx<0||xx>=nx||zz<0||zz>=nz)continue;const k=zz*nx+xx;if(blocked[k]||closed[k]||(dx&&dz&&(blocked[z*nx+xx]||blocked[zz*nx+x])))continue;const c=cost[id]+(dx&&dz?Math.SQRT2:1);if(c<cost[k]){cost[k]=c;parent[k]=id;push(k,c+Math.hypot(xx-ex,zz-ez));}}}
- if(!found)return null;const path=[];for(let p=end;p!==-1;p=parent[p])path.push(point(p));path.reverse();return{points:path,length:cost[end]*step,goal:[...goal],source:[...start],gridKey:g.key};
+ while(heap.length){const id=pop();if(closed[id])continue;closed[id]=1;if(id===end){found=true;break;}const x=id%nx,z=Math.floor(id/nx);for(const[dx,dz]of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]){const xx=x+dx,zz=z+dz;if(xx<0||xx>=nx||zz<0||zz>=nz)continue;const k=zz*nx+xx;if(blocked[k]||closed[k]||(dx&&dz&&(blocked[z*nx+xx]||blocked[zz*nx+x])))continue;if(edge&&!edge(id,k))continue;const c=cost[id]+(dx&&dz?Math.SQRT2:1)*(1+((lane?.[id]??0)+(lane?.[k]??0))*.5);if(c<cost[k]){cost[k]=c;parent[k]=id;push(k,c+Math.hypot(xx-ex,zz-ez));}}}
+ if(!found)return null;const path=[];for(let p=end;p!==-1;p=parent[p])path.push(point(p));path.reverse();const points=edge?hubSmoothRoute(path,g):path;const length=points.reduce((n,p,i)=>i?n+Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1]):n,0);return{points,length,goal:[...goal],source:[...start],gridKey:g.key};
 }
 function hubRouteMesh(route){
  const verts=[],ids=[];for(let k=0;k<route.points.length-1;k++){const a=route.points[k],b=route.points[k+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||.001,nx=-dz/L*.038,nz=dx/L*.038,off=verts.length/6;for(const p of [[a[0]+nx,a[2],a[1]+nz],[b[0]+nx,b[2],b[1]+nz],[b[0]-nx,b[2],b[1]-nz],[a[0]-nx,a[2],a[1]-nz]])verts.push(p[0],p[1]??floorPaintHeight68(p[0],p[2]),p[2],0,1,0);ids.push(off,off+1,off+2,off,off+2,off+3);}
  return uploadBatch(new Float32Array(verts),new Uint32Array(ids),{color:[.007,.35,.56,1],unlit:true,rough:1,center:[33.6,.065,0],route:true});
 }
-function hubSetRoute(dest){const route=hubPlanRoute([player.position[0],player.position[2]],dest.goal,dest.floor);if(!route){$('hubAnswer').textContent='I could not find a clear route to '+dest.name+' in the current booth arrangement. The map still shows the area; no route has been drawn through an obstacle.';return false;}hubClearRoute();hubRoute={...route,name:dest.name};hubClose();$('hubRouteStatus').hidden=false;$('hubRouteLabel').textContent=dest.name;return true;}
-function hubMap(){const c=$('hubMap');if(!c)return;const q=c.getContext('2d'),w=c.width,h=c.height,to=(x,z)=>[(x+32)/96*w,(z+30)/67*h];q.fillStyle='#f0f3f3';q.fillRect(0,0,w,h);for(const[name,s]of Object.entries(HUB_SECTORS)){const b=ZONES[name],a=to(b.min[0],b.min[1]),bb=to(b.max[0],b.max[1]);q.fillStyle=s.color;q.globalAlpha=.24;q.fillRect(a[0],a[1],bb[0]-a[0],bb[1]-a[1]);q.globalAlpha=1;q.fillStyle='#173949';q.font='bold 11px system-ui';const labels=name==='Hospitality'?['HOSPITALITY','LEVEL 2']:name==='Information Technology'?['IT ROOM']:name==='Health Science'?['HEALTH','SCIENCE']:[name.toUpperCase()];labels.forEach((t,i)=>q.fillText(t,a[0]+5,a[1]+18+i*14));}q.fillStyle='#809aa4';q.font='10px system-ui';q.save();const gal=to(0,22);q.translate(...gal);q.rotate(-Math.PI/2);q.fillText('GRAND GALLERY',0,0);q.restore();for(const r of shippedBooths.values()){const p=to(r.placement.x,r.placement.z);q.fillStyle='#6f7b80';q.fillRect(p[0]-1.3,p[1]-1.3,2.6,2.6);}const hu=to(...HUB_CENTER);q.beginPath();q.arc(...hu,7,0,Math.PI*2);q.fillStyle='#0e779c';q.fill();q.fillStyle='white';q.font='bold 11px system-ui';q.fillText('i',hu[0]-2,hu[1]+4);const p=to(player.position[0],player.position[2]);q.beginPath();q.arc(...p,3.5,0,Math.PI*2);q.fillStyle='#c22945';q.fill();q.font='10px system-ui';q.fillText('You',p[0]+5,p[1]+3);if(hubDestination){const d=to(...hubDestination.goal);q.strokeStyle='#e38426';q.lineWidth=3;q.beginPath();q.arc(...d,6,0,Math.PI*2);q.stroke();}}
-function hubAsk(text){$('hubQuestion').value=String(text||'');const a=hubAnswer(text);$('hubAnswer').textContent=a.text;hubDestination=a.dest||null;$('hubFollowRoute').hidden=!a.dest;$('hubFollowRoute').textContent=a.dest?'Show walking route to '+a.dest.name:'Show route';const list=$('hubCompanies');list.replaceChildren();for(const id of (a.employers||[]).slice(0,24)){const r=shippedBooths.get(id);if(!r)continue;const b=document.createElement('button');b.type='button';b.textContent=r.name;b.onclick=()=>hubAsk(r.name);list.append(b);}if((a.employers||[]).length>24){const p=document.createElement('p');p.textContent='Showing 24 results. Enter more of the company name to narrow the search.';list.append(p);}hubMap();return a;}
-function hubOpen(){if(!hubDialog||hubDialog.open)return;hubPauseBefore=state.paused;hubLastFocus=document.activeElement;keys.clear();state.paused=true;if(!hubDialog.open)hubDialog.showModal();$('hubTitle').textContent='How can we help?';hubAsk('');$('hubQuestion').focus();}
-function hubClose(){if(!hubDialog?.open)return;hubDialog.close();state.paused=hubPauseBefore;keys.clear();canvas.focus();}
-function hubInit(){
- const style=document.createElement('style');style.textContent=`#hubPrompt{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:10;background:#f3fbfd;color:#104c66;border:1px solid #98cbd9;border-radius:22px;padding:12px 20px;box-shadow:0 6px 25px #0d2a3844;font:600 13px system-ui}#hubDialog{max-width:600px;width:calc(100vw - 36px);max-height:88vh;overflow:auto;border:0;border-radius:18px;padding:23px;background:#f9fbfb;color:#1c3646;box-shadow:0 25px 80px #061d4577;font:14px system-ui}#hubDialog::backdrop{background:#102a3c99;backdrop-filter:blur(3px)}#hubDialog h2{font-size:25px;margin:4px 0}#hubDialog .small{font-size:11px;color:#657d88;line-height:1.5}#hubDialog p{line-height:1.6}#hubDialog button{background:white;color:#164257;border:1px solid #bed1d9;border-radius:8px;padding:10px 13px;cursor:pointer;font:600 12px system-ui}#hubDialog button:hover{background:#e5f4f7}#hubDialog .hubQuick{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0}#hubForm{display:flex;gap:8px;margin:12px 0}#hubQuestion{flex:1;min-width:0;font:14px system-ui;padding:12px;border:1px solid #b8cbd3;border-radius:8px;background:white;color:#17394b}#hubAnswer{padding:14px;background:#ebf2f4;border-radius:10px;margin:12px 0}#hubMap{width:100%;height:auto;border:1px solid #cedce1;border-radius:10px;margin-top:10px}#hubFollowRoute{background:#0b799d!important;color:white!important}#hubCompanies{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#hubRouteStatus{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#edf9fc;color:#144453;border-radius:10px;padding:10px 12px;z-index:9;font:12px system-ui}#hubRouteStatus button{margin-left:12px;padding:5px 8px;color:#173d4e;background:white;border:1px solid #b8d6dd;border-radius:5px}#hubClose{float:right}#hubDialog button:focus-visible,#hubQuestion:focus-visible{outline:3px solid #40adca;outline-offset:2px}`;document.head.append(style);
- const root=document.createElement('div');root.innerHTML=`<button id="hubPrompt" hidden>Press E or click to ask at Information</button><div id="hubRouteStatus" hidden><span id="hubRouteLabel"></span><button id="hubClearRoute">Clear route</button></div><dialog id="hubDialog" aria-labelledby="hubTitle"><button id="hubClose" aria-label="Close information">Close</button><div class="small">MiCareerQuest / EVENT NAVIGATION</div><h2 id="hubTitle">How can we help?</h2><p class="small">Local venue guide. Finds the sectors and employers loaded in this session. No online AI or messaging.</p><div class="hubQuick" id="hubQuick"></div><form id="hubForm"><input id="hubQuestion" maxlength="180" placeholder="Where is Health Science?" aria-label="Ask an event navigation question"><button type="submit">Ask</button></form><div id="hubAnswer" aria-live="polite"></div><button id="hubFollowRoute" hidden>Show walking route</button><div id="hubCompanies"></div><canvas id="hubMap" width="550" height="380" aria-label="Current venue map"></canvas><p class="small">Map orientation: Grand Gallery on the left. Red dot = you. Blue i = this hub. Routes avoid the currently loaded collision boundaries.</p></dialog>`;document.body.append(root);hubDialog=$('hubDialog');
- for(const name of [...Object.keys(HUB_SECTORS),'Find employers','Entrance','Walking controls']){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>hubAsk(name);$('hubQuick').append(b);}
- $('hubPrompt').onclick=hubOpen;$('hubClose').onclick=hubClose;$('hubClearRoute').onclick=hubClearRoute;$('hubForm').onsubmit=e=>{e.preventDefault();hubAsk($('hubQuestion').value);};$('hubFollowRoute').onclick=()=>hubDestination&&hubSetRoute(hubDestination);hubDialog.addEventListener('cancel',e=>{e.preventDefault();hubClose();});
- window.addEventListener('keydown',e=>{if(hubDialog.open){if(e.key==='Escape'){e.preventDefault();hubClose();}return;}if(e.key.toLowerCase()==='e'&&hubNear()&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){e.preventDefault();e.stopImmediatePropagation();hubOpen();}},true);
+function hubSetRoute(dest){
+ const resolved=hubResolveDestination(dest);
+ const route=resolved&&hubPlanRoute([player.position[0],player.position[2]],resolved.goal,resolved.floor);
+ if(!route){
+  if(hubDialog?.open)$('hubAnswer').textContent='No clear walking route to '+dest.name+' right now. Try the industry entrance or another booth.';
+  return false;
+ }
+ hubClearRoute();hubRoute={...route,name:dest.name};
+ const label=$('hubRouteLabel');label.textContent='To: '+dest.name;label.title='Follow the blue bubbles to '+dest.name;
+ const status=$('hubRouteStatus');status.hidden=false;
+ document.body.style.setProperty('--hub-route-height',status.getBoundingClientRect().height+'px');
+ document.body.classList.add('hub-route-active');
+ hubClose();hubStackProximity();return true;
 }
-window.HubGuide={init:hubInit,visit(){teleport('information-hub',true);toast('Walk up to the circular desk and press E for navigation help.');},open:hubOpen,close:hubClose,ask:hubAsk,answer:hubAnswer,plan:hubPlanRoute,showRoute:hubSetRoute,clearRoute:hubClearRoute,invalidateRoute(){hubGridCache=null;hubClearRoute();},grid:hubGrid,drawRoute(){if(hubRouteBatch)drawBatch(hubRouteBatch);},updatePrompt(){if(!$('hubPrompt'))return;$('hubPrompt').hidden=!hubNear()||!!hubDialog?.open;if(hubRoute&&Math.abs(player.position[1]-PHYSICS.radii[1]-(hubRoute.goalFloor??.24))<.4&&Math.hypot(player.position[0]-hubRoute.goal[0],player.position[2]-hubRoute.goal[1])<.75){$('hubRouteLabel').textContent='You have reached '+hubRoute.name;}},snapshot(){return{center:HUB_CENTER,near:hubNear(),dialogOpen:!!hubDialog?.open,destination:hubDestination,route:hubRoute};}};
-
+async function hubStartSelectedRoute(){
+ if(!hubDestination||hubRoutePending)return;
+ const id=++hubRouteRequest;hubRoutePending=true;const dest=hubDestination;
+ const btn=$('hubFollowRoute');btn.setAttribute('aria-disabled','true');btn.textContent='Finding route…';
+ // Paint the busy state before doing pathfinding. Closing or changing the
+ // selection cancels the pending click; a stale solve cannot reopen guidance.
+ await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+ if(id!==hubRouteRequest||!hubDialog?.open)return;
+ try{hubSetRoute(dest);}
+ catch(error){console.warn('Venue route planning',error);$('hubAnswer').textContent='Walking directions couldn’t start. Try another destination, or close the directory to keep exploring.';}
+ finally{
+  if(id===hubRouteRequest){hubRoutePending=false;btn.removeAttribute('aria-disabled');btn.textContent='Show walking route';}
+ }
+}
+function hubMap(){const c=$('hubMap');if(!c)return;const q=c.getContext('2d'),w=c.width,h=c.height,to=(x,z)=>[(x+32)/96*w,(z+30)/67*h];q.fillStyle='#f0f3f3';q.fillRect(0,0,w,h);for(const[name,s]of Object.entries(HUB_SECTORS)){const b=ZONES[name],a=to(b.min[0],b.min[1]),bb=to(b.max[0],b.max[1]);q.fillStyle=s.color;q.globalAlpha=.24;q.fillRect(a[0],a[1],bb[0]-a[0],bb[1]-a[1]);q.globalAlpha=1;q.fillStyle='#173949';q.font='bold 11px system-ui';const labels=name==='Hospitality'?['HOSPITALITY','LEVEL 2']:name==='Information Technology'?['IT ROOM']:name==='Health Science'?['HEALTH','SCIENCE']:[name.toUpperCase()];labels.forEach((t,i)=>q.fillText(t,a[0]+5,a[1]+18+i*14));}q.fillStyle='#809aa4';q.font='10px system-ui';q.save();const gal=to(0,22);q.translate(...gal);q.rotate(-Math.PI/2);q.fillText('GRAND GALLERY',0,0);q.restore();for(const r of shippedBooths.values()){const p=to(r.placement.x,r.placement.z);q.fillStyle='#6f7b80';q.fillRect(p[0]-1.3,p[1]-1.3,2.6,2.6);}const hu=to(...HUB_CENTER);q.beginPath();q.arc(...hu,7,0,Math.PI*2);q.fillStyle='#0e779c';q.fill();q.fillStyle='white';q.font='bold 11px system-ui';q.fillText('i',hu[0]-2,hu[1]+4);const p=to(player.position[0],player.position[2]);q.beginPath();q.arc(...p,3.5,0,Math.PI*2);q.fillStyle='#c22945';q.fill();q.font='10px system-ui';q.fillText('You',p[0]+5,p[1]+3);const selected=hubDestination?.goal??(hubDestination?.boothId&&shippedBooths.get(hubDestination.boothId)?.placement ? [shippedBooths.get(hubDestination.boothId).placement.x,shippedBooths.get(hubDestination.boothId).placement.z] : null);if(selected){const d=to(...selected);q.strokeStyle='#e38426';q.lineWidth=3;q.beginPath();q.arc(...d,6,0,Math.PI*2);q.stroke();}}
+function hubSelect(dest){
+ if(!dest)return;
+ hubRouteRequest++;hubRoutePending=false;hubDestination=dest;
+ $('hubAnswer').textContent=dest.name+(dest.description?' · '+dest.description:'');
+ const btn=$('hubFollowRoute');btn.hidden=false;btn.textContent='Show walking route';btn.removeAttribute('aria-disabled');
+ for(const [button,value] of hubDirectoryButtons)button.setAttribute('aria-pressed',String((value.boothId??value.name)===(dest.boothId??dest.name)));
+ hubMap();
+}
+let hubDirectoryButtons=new Map();
+function hubBuildDirectory(defaultSector){
+ const list=$('hubCompanies');list.replaceChildren();hubDirectoryButtons=new Map();
+ const filter=hubNormalize($('hubEmployerFilter').value).split(' ').filter(Boolean);
+ const booths=[...shippedBooths.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+ const matches=booths.filter(r=>filter.every(t=>hubNormalize(r.name+' '+r.industry).includes(t)));
+ const button=(label,dest,parent)=>{
+  const el=document.createElement('button');el.type='button';el.textContent=label;
+  el.setAttribute('aria-pressed',String(!!hubDestination&&(dest.boothId??dest.name)===(hubDestination.boothId??hubDestination.name)));
+  hubDirectoryButtons.set(el,dest);el.onclick=()=>hubSelect(dest);parent.append(el);
+ };
+ for(const name of Object.keys(HUB_SECTORS)){
+  const group=matches.filter(r=>r.industry===name);
+  if(filter.length&&!group.length)continue;
+  const section=document.createElement('details'),summary=document.createElement('summary'),rows=document.createElement('div');
+  summary.textContent=name+' ('+group.length+')';rows.className='hubDirectoryRows';section.open=!!filter.length||name===defaultSector;
+  button('Route to '+name,hubSector(name),rows);
+  for(const r of group)button(r.name,hubBooth(r.id),rows);
+  section.append(summary,rows);list.append(section);
+ }
+ // Do not silently hide employer booths from an unclassified import.
+ const other=matches.filter(r=>!HUB_SECTORS[r.industry]);
+ if(other.length){
+  const section=document.createElement('details'),summary=document.createElement('summary'),rows=document.createElement('div');
+  summary.textContent='Other employers ('+other.length+')';rows.className='hubDirectoryRows';section.open=!!filter.length;
+  for(const r of other)button(r.name,hubBooth(r.id),rows);
+  section.append(summary,rows);list.append(section);
+ }
+ $('hubResults').textContent=filter.length?(matches.length?matches.length+' matching employer'+(matches.length===1?'':'s'):'No employers match that filter.') : booths.length+' employer'+(booths.length===1?'':'s')+' in this venue';
+ if(!filter.length)button('Front entrance',{name:'Front entrance',goal:[0,34.2]},list);
+}
+function hubOpen(options={}){
+ if(!hubDialog||hubDialog.open)return;
+ hubPauseBefore=state.paused;keys.clear();hubDialog.showModal();state.paused=true;
+ hubDestination=null;$('hubEmployerFilter').value='';$('hubFollowRoute').hidden=true;
+ $('hubAnswer').textContent='Select an industry or employer, then show the walking route.';
+ hubBuildDirectory(options.industry);$('hubScroll').scrollTop=0;
+ if(options.boothId)hubSelect(hubBooth(options.boothId));else if(options.industry)hubSelect(hubSector(options.industry));
+ hubMap();$('hubTitle').focus();
+}
+function hubResume(){
+ hubRouteRequest++;hubRoutePending=false;
+ $('hubFollowRoute')?.removeAttribute('aria-disabled');
+ state.paused=hubPauseBefore;keys.clear();canvas.focus();
+}
+function hubClose(){
+ if(!hubDialog?.open)return;
+ hubDialog.close();hubResume();
+}
+function hubInit(){
+ const root=document.createElement('div');root.innerHTML=`<button id="hubPrompt" type="button" hidden aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd> Venue directory</button>
+ <div id="hubRouteStatus" hidden><span id="hubRouteLabel" aria-live="polite"></span><button type="button" id="hubClearRoute">Clear route</button></div>
+ <dialog id="hubDialog" aria-labelledby="hubTitle"><div class="hubDirectoryHeader"><div><div class="small">MiCareerQuest / EVENT NAVIGATION</div><h2 id="hubTitle" tabindex="-1">Venue directory</h2></div><button id="hubClose" type="button" aria-label="Close venue directory">Close</button></div>
+ <div class="hubDirectoryTools"><label for="hubEmployerFilter">Filter employers</label><input id="hubEmployerFilter" type="search" placeholder="Employer name or industry" maxlength="100" autocomplete="off">
+ <p id="hubResults" class="small" aria-live="polite"></p></div>
+ <div id="hubScroll" role="region" aria-label="Industries, employers, and map" tabindex="0"><div id="hubCompanies"></div>
+ <details class="hubMapDetails"><summary>Venue map</summary><canvas id="hubMap" width="550" height="380" aria-label="Venue map: red dot is your location, blue i is the information desk"></canvas><p class="small">Grand Gallery is on the left. Hospitality is on Level 2.</p></details>
+ </div><div class="hubDirectoryFooter"><div id="hubAnswer" aria-live="polite"></div><button id="hubFollowRoute" type="button" hidden>Show walking route</button></div></dialog>`;document.body.append(root);hubDialog=$('hubDialog');
+ $('hubPrompt').onclick=()=>hubOpen();$('hubClose').onclick=hubClose;$('hubClearRoute').onclick=hubClearRoute;
+ $('hubEmployerFilter').addEventListener('input',()=>hubBuildDirectory());$('hubFollowRoute').onclick=hubStartSelectedRoute;
+ hubDialog.addEventListener('cancel',e=>{e.preventDefault();hubClose();});
+ // Also recover if another integration closes the native dialog directly.
+ hubDialog.addEventListener('close',()=>{if(!hubDialog.open&&state.paused!==hubPauseBefore)hubResume();});
+ if(typeof ResizeObserver==='function')new ResizeObserver(hubStackProximity).observe($('hubRouteStatus'));
+ window.addEventListener('keydown',e=>{if(hubDialog.open){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();hubClose();}return;}if(!e.repeat&&e.key.toLowerCase()==='e'&&hubNear()&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){e.preventDefault();e.stopImmediatePropagation();hubOpen();}},true);
+}
+window.HubGuide={
+ init:hubInit,visit(){teleport('information-hub',true);toast('Walk up to the circular desk and press E for the venue directory.');},
+ open:hubOpen,close:hubClose,plan:hubPlanRoute,showRoute:hubSetRoute,clearRoute:hubClearRoute,routeError:hubRouteError,get currentRoute(){return hubRoute;},
+ invalidateRoute(){hubGridCache=null;hubClearRoute();},grid:hubGrid,drawRoute(){if(hubRouteBatch)drawBatch(hubRouteBatch);},
+ updatePrompt(){
+  if(!$('hubPrompt'))return;
+  $('hubPrompt').hidden=!hubNear()||!!hubDialog?.open||!!document.body.dataset.challenge41;
+  if(hubRoute){
+   hubStackProximity();
+   const sameFloor=Math.abs(player.position[1]-PHYSICS.radii[1]-(hubRoute.goalFloor??.24))<.4;
+   const distance=Math.hypot(player.position[0]-hubRoute.goal[0],player.position[2]-hubRoute.goal[1]);
+   if(!hubRoute.arrived&&sameFloor&&distance<.75){
+    hubRoute.arrived=true;$('hubRouteLabel').textContent='Arrived: '+hubRoute.name;
+   }else if(hubRoute.arrived&&(!sameFloor||distance>1.35))hubClearRoute();
+  }
+ },
+ snapshot(){return{center:HUB_CENTER,near:hubNear(),dialogOpen:!!hubDialog?.open,destination:hubDestination,route:hubRoute};}
+};
 /* Stable per-person wardrobe. Purple is reserved for exactly 50 helper IDs.
  * Per-instance colors share geometry, texture atlases and original animations.
  */
@@ -2270,10 +2514,10 @@ function repositionStaff(){
  }
 }
 function charactersUI(){if($('characterPanel'))return;if(state.animatePeople===undefined)state.animatePeople=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;const box=document.createElement('div');box.id='characterPanel';box.className='panel';box.style.cssText='padding:12px;margin-bottom:8px';box.innerHTML='<div class="kicker">Animated characters</div><p id="characterStatus" class="ship-hint"></p><label class="setting">Show booth representatives<input id="staffVisible" type="checkbox" checked></label><label class="setting">Booth greeting animations<input id="peopleMotion" type="checkbox" checked></label><div class="buttonRow"><button id="retryCharacters">Retry characters</button><button id="inspectCharacters">Character close-up</button><button id="meetGuide">Meet Sara</button></div><p class="ship-foot">Brad is your player. The crowd adds 45 stationed helpers and 5 roaming helpers. Character loading needs the public Draco decoder; venue editing stays local.</p>';$('rightTools').prepend(box);$('peopleMotion').checked=state.animatePeople!==false;$('staffVisible').onchange=e=>state.showStaff=e.target.checked;$('peopleMotion').onchange=e=>state.animatePeople=e.target.checked;$('retryCharacters').onclick=()=>initCharacters();$('inspectCharacters').onclick=()=>CharacterInspector.open();$('meetGuide').textContent='Find a volunteer';$('meetGuide').onclick=()=>window.Crowd?.visitVolunteer();const prompt=document.createElement('button');prompt.id='staffPrompt';prompt.hidden=true;prompt.style.cssText='position:fixed;left:50%;bottom:87px;transform:translateX(-50%);z-index:10;background:#f3fbfd;color:#104c66;border:1px solid #98cbd9;border-radius:22px;padding:12px 20px';document.body.append(prompt);prompt.onclick=askNearestStaff;
- window.addEventListener('keydown',e=>{if(window.CharacterInspector?.active||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||HubGuide.snapshot().dialogOpen)return;if(e.key.toLowerCase()==='e'&&!$('staffPrompt').hidden){e.preventDefault();e.stopImmediatePropagation();askNearestStaff();}},true);
+ window.addEventListener('keydown',e=>{if(window.CharacterInspector?.active||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||HubGuide.snapshot().dialogOpen)return;if(!e.repeat&&e.key.toLowerCase()==='e'&&!$('staffPrompt').hidden){e.preventDefault();e.stopImmediatePropagation();askNearestStaff();}},true);
 }
 function nearestStaff(){let best=null,d=1.4;for(const a of [...characterState.actors,...(window.Crowd?.representatives()||[]),...(window.Crowd?.volunteers()||[]),...EventFlow22.forInteraction()]){if(a.player||!a.position||Math.abs(player.position[1]-PHYSICS.radii[1]-a.position[1])>.65)continue;const dd=Math.hypot(player.position[0]-a.position[0],player.position[2]-a.position[2]);if(dd<d){best=a;d=dd;}}return best;}
-function askNearestStaff(){const a=nearestStaff();if(!a)return;if(a.boothId&&window.MissionUI99?.openBooth(a.boothId))return;HubGuide.open();HubGuide.ask(a.boothId?shippedBooths.get(a.boothId)?.name:(a.industry||'Where is Information?'));$('hubTitle').textContent=a.name+' - '+a.role;}
+function askNearestStaff(){const a=nearestStaff();if(!a)return;if(a.boothId&&window.MissionUI99?.openBooth(a.boothId))return;HubGuide.open({boothId:a.boothId,industry:a.industry});}
 // The player is the kid the student chose on the home page (home179), made once
 // they have chosen, while the rest of the fair keeps loading. The denim boy,
 // then Brad, stand in if that character can't load.
@@ -2291,7 +2535,7 @@ async function initCharacters(){charactersUI();if(characterState.status==='loadi
  for(const id of CHARACTER_FILES){if(characterState.models.has(id))continue;characterMessage('Preparing '+id.replace('_character','')+' ('+(characterState.models.size+1)+'/'+CHARACTER_FILES.length+')...');const model=await loadCharacterModel(id,D);characterState.models.set(id,model);characterState.loaded=characterState.models.size;await new Promise(r=>setTimeout(r,0));}
  // Volunteers now belong to the counted crowd: no extra duplicate helper actors.
  characterState.status='ready';characterState.error=null;characterMessage(CHARACTER_FILES.length+' models ready: 13 adults (volunteers, chaperones, staff) and the 8 kids.');if(window.Crowd&&crowdState.targetCount>0)Crowd.start();loadPlayer179(D);}catch(e){characterState.status='error';characterState.error=e.message;characterMessage(e.message,true);console.warn('Character loading:',e.message);}}
-window.AnimatedCharacters={init:initCharacters,reposition:repositionStaff,update(dt){characterState.time+=Math.max(0,Math.min(dt,.10));for(const a of characterState.actors)if(!window.FarmScene63?.active||a.player)poseActor(a,dt);if($('staffPrompt')){const a=nearestStaff();$('staffPrompt').hidden=!a||state.showStaff===false||state.overview||HubGuide.snapshot().near||HubGuide.snapshot().dialogOpen||!!window.BoothMedia162?.claimsE();if(a){const p=$('staffPrompt'),booth=!!a.boothId;const label=booth?'Explore booth':'Questions?';if(p.dataset.proximityLabel!==label){p.dataset.proximityLabel=label;p.dataset.boothPrompt='true';p.setAttribute('aria-keyshortcuts','E');const k=document.createElement('kbd');k.setAttribute('aria-hidden','true');k.textContent='E';p.replaceChildren(k,document.createTextNode(' '+label));}}}},draw(planes){for(const a of characterState.actors)if(a.player||!window.FarmScene63?.active&&state.showStaff!==false)drawActor(a,planes);},hasPlayer(){return !!characterState.player;},snapshot(){return{status:characterState.status,message:characterState.message,loaded:characterState.loaded,error:characterState.error,player:characterState.player?.model.id,actors:characterState.actors.map(a=>({name:a.name,industry:a.industry,position:a.position,clip:a.mode,model:a.model.id,height:CHARACTER_HEIGHT,clips:a.model.clips.map(c=>c.name)}))};},testPose:poseActor,testCreate:createActor,testDecode:decodeCharacterPrimitive,testModel:loadCharacterModel};
+window.AnimatedCharacters={init:initCharacters,reposition:repositionStaff,update(dt){characterState.time+=Math.max(0,Math.min(dt,.10));for(const a of characterState.actors)if(!window.FarmScene63?.active||a.player)poseActor(a,dt);if($('staffPrompt')){const a=nearestStaff();$('staffPrompt').hidden=!a||state.showStaff===false||state.overview||HubGuide.snapshot().near||HubGuide.snapshot().dialogOpen||!!window.BoothMedia162?.claimsE();if(a){const p=$('staffPrompt'),booth=!!a.boothId;const label=booth?'Explore booth':'Venue directory';if(p.dataset.proximityLabel!==label){p.dataset.proximityLabel=label;p.dataset.boothPrompt='true';p.setAttribute('aria-keyshortcuts','E');const k=document.createElement('kbd');k.setAttribute('aria-hidden','true');k.textContent='E';p.replaceChildren(k,document.createTextNode(' '+label));}}}},draw(planes){for(const a of characterState.actors)if(a.player||!window.FarmScene63?.active&&state.showStaff!==false)drawActor(a,planes);},hasPlayer(){return !!characterState.player;},snapshot(){return{status:characterState.status,message:characterState.message,loaded:characterState.loaded,error:characterState.error,player:characterState.player?.model.id,actors:characterState.actors.map(a=>({name:a.name,industry:a.industry,position:a.position,clip:a.mode,model:a.model.id,height:CHARACTER_HEIGHT,clips:a.model.clips.map(c=>c.name)}))};},testPose:poseActor,testCreate:createActor,testDecode:decodeCharacterPrimitive,testModel:loadCharacterModel};
 
 /* Inspect the actual decoded models, at full mesh detail, outside the busy crowd.
    Export records the computed fit into a portable GLB with original animation. */
@@ -2712,7 +2956,7 @@ const places={
 function showError(message){Loading155.fail(message);}
 // Fit short game status messages in a clear lane. Query actual student controls
 // rather than assuming desktop or phone positions, and only while a toast is up.
-const TOAST_NAV43='#sectorShortcuts,#cameraBtn,#controlsIconBtn,#missionIconBtn,#challengeBack41,#skillHud,#challengeHud41,#scooter100,#rivian147,#farmReturn63,#networkActions40,#droneControls44,#utvControls53,#utvControls67,#challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,#dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadGuide36,#ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67';
+const TOAST_NAV43='#hubRouteStatus,#forkliftPanel34,#sectorShortcuts,#cameraBtn,#controlsIconBtn,#missionIconBtn,#challengeBack41,#skillHud,#challengeHud41,#scooter100,#rivian147,#farmReturn63,#networkActions40,#droneControls44,#utvControls53,#utvControls67,#challengePrompt38,#staffPrompt,#hubPrompt,#boothMedia162Prompt,#dronePrompt44,#droneRepair56,#farmPrompt36,#farmUnloadGuide36,#ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,#weldPrompt43,#mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147,#utvPrompt53,#utvPrompt67';
 function placeToast43(){
  const note=$('toast');if(!note||note.hidden)return;
  const box=note.getBoundingClientRect(),viewHeight=document.documentElement.clientHeight,gap=12;
@@ -4690,7 +4934,7 @@ function revealStudentGamification(){
  revealStudentGamification();showEmployerEditOverlay();canvas.focus();requestAnimationFrame(loop);
 }catch(e){console.error(e);showError(e.message||String(e));window.parent.postMessage({_mcq:true,token:window.SHIP_TOKEN,event:'venue-error',error:e.message||String(e)},'*');}})();
 </script>
-<script src="./forklift34/forklift.js?v=20261209-backvenue1"></script>
+<script src="./forklift34/forklift.js?v=20261211-seat-guard"></script>
 <script src="./ambulance35/vendor/matter.min.js"></script>
 <script src="./ambulance35/recovery123.js?v=20261015-recovery123"></script>
 <script src="./ambulance35/vehicle-physics.js?v=20261021-crash162"></script>
@@ -4730,7 +4974,7 @@ function revealStudentGamification(){
 <script src="./pc66/arena.js?v=20261009-showcase92"></script>
 <script src="./pc66/room.js?v=20261009-room88"></script>
 <script src="./pc66/venue.js?v=20261209-backvenue1"></script>
-<script src="./robotics37/challenge-hud.js?v=20261209-backvenue1"></script>
+<script src="./robotics37/challenge-hud.js?v=20261211-warehouse1"></script>
 <script src="./hibachi145/core.js?v=20261019-hibachi145"></script>
 <script src="./hibachi145/scene.js?v=20261020-driving154"></script>
 <script src="./hibachi145/runtime.js?v=20261021-crash162"></script>
@@ -4740,7 +4984,7 @@ function revealStudentGamification(){
 <script src="./rivian147/runtime.js?v=20261209-unwedge1"></script>
 <script src="./ambulance35/indoor-performance154.js?v=20261020-driving154"></script>
 <script src="./missions99/ui.js?v=20261209-backvenue1"></script>
-<script src="./journey166/journey.js?v=20261116-lastname190"></script>
+<script src="./journey166/journey.js?v=20261211-playtime"></script>
 <script src="./visitors100/rides103-data.js?v=20261012-rides104"></script>
 <script src="./city106/street128/bike-data.js?v=20261016-street128"></script>
 <script src="./city106/street128/docks.js?v=20261016-materials129"></script>
@@ -4748,7 +4992,7 @@ function revealStudentGamification(){
 <script src="./fall173/fall.js?v=20261207-roster16"></script>
 <link rel="stylesheet" href="./boothmedia162/media.css?v=20261022-media162">
 <script src="./boothmedia162/media.js?v=20261209-explore-booth1"></script>
-<script src="./visitors100/wayfinder103.js?v=20261022-pacing164"></script>
+<script src="./visitors100/wayfinder103.js?v=20261211-directory"></script>
 <link rel="stylesheet" href="./visitors100/rewards.css?v=20261023-segways168">
 <script src="./loading155/world.js?v=20261027-home179"></script>
 <script>/* Self-running speed test, only for links with ?diagnose=<id>. */if(/[?&]diagnose=/.test(location.search)){const s=document.createElement('script');s.src='./diagnose165/diagnose.js?v=166';document.body.append(s);}</script>

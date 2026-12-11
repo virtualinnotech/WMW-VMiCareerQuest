@@ -2,7 +2,7 @@ import { badRequest } from './_lib.js';
 
 // Student journeys: a student's progress saved under a short code, so they can
 // continue on any computer. Only the student's first and last name, school
-// and mission progress are stored (the last name tells apart two students with
+// and mission progress plus open-time intervals are stored (the last name tells apart two students with
 // the same first name at one school), and journeys nobody has played for 60
 // days are deleted.
 
@@ -76,6 +76,13 @@ export function ensureJourneys(db) {
       updated_at TEXT NOT NULL
     )`),
     db.prepare('CREATE INDEX IF NOT EXISTS journeys_updated ON journeys (updated_at)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS journey_play_sessions (
+      code TEXT NOT NULL REFERENCES journeys(code) ON DELETE CASCADE,
+      session_id TEXT NOT NULL,
+      started_ms INTEGER NOT NULL,
+      ended_ms INTEGER NOT NULL CHECK (ended_ms > started_ms),
+      PRIMARY KEY (code, session_id)
+    ) WITHOUT ROWID`),
   ])
     .then(() => addLastName(db))
     .catch((e) => {

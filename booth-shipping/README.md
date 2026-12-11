@@ -91,6 +91,7 @@ functions/api/admin/journeys.js     GET  -- every student (newest played first),
 functions/api/journey/start.js      POST -- new student journey: first name, last name, school -> code
 functions/api/journey/load.js       GET  -- ?code= a journey's saved progress (Continue my journey)
 functions/api/journey/save.js       POST -- {code, data, percent} auto-save from the game
+functions/api/journey/playtime.js   POST -- idempotent fair-open interval checkpoint
 functions/_journey.js               journey codes, checks, and the table the Worker creates itself
 functions/api/admin/list-booths.js  GET  -- every slot (incl. email), for the admin page
 functions/api/admin/reset-slot.js   POST -- clear a slot back to open, delete its R2 files
@@ -239,6 +240,15 @@ either way, so students never share progress. The game itself still shows
 students as "First L." Journeys nobody has played for 60 days are deleted. Codes have 8
 characters with no 0/O, 1/I/L or U. The game's code is in `journey166/`;
 `?journey=0` on the student link skips the screen.
+
+**Time in game** is shown beside Progress on the organizer’s Students tab.
+It begins after the venue is ready and a student starts or resumes a saved
+journey. Closing or choosing Finish for today stops it; returning with the
+same code adds time. It measures how long the fair stays open, not attention
+or attendance. Guest/preview sessions are not tracked; older visits are not
+backfilled. Overlapping tabs are counted once. Normal exits send a final
+checkpoint, but an abrupt device shutdown can lose the last unsaved seconds.
+The private interval table is created automatically and deleted with its journey.
 
 ## Showing the fair on another website
 

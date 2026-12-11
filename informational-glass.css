@@ -879,3 +879,122 @@ body #toast.toast-no-space {clip-path:inset(50%);}
   transform:none;
  }
 }
+
+/* Venue directory: the rounded glass is a stationary, clipping shell. Only
+   its inset center scrolls; never give the outer dialog a native scrollbar. */
+body #hubDialog {
+ box-sizing:border-box;width:min(660px,calc(100vw - 24px));max-width:none;
+ max-height:calc(100dvh - 28px);overflow:hidden;padding:0;color:#fff;
+}
+body #hubDialog[open] { display:flex;flex-direction:column; }
+body #hubDialog::backdrop {background:#102a3c66;backdrop-filter:blur(3px);}
+body #hubDialog .hubDirectoryHeader,
+body #hubDialog .hubDirectoryFooter {padding:14px 18px;flex:none;min-width:0;}
+body #hubDialog .hubDirectoryHeader {display:flex;justify-content:space-between;align-items:center;gap:10px;}
+body #hubDialog .hubDirectoryHeader h2 {margin:2px 0 0;font-size:clamp(20px,4vw,27px);}
+body #hubDialog #hubScroll {
+ min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 10px 10px;
+ margin:0 8px;border-radius:12px;scrollbar-width:thin;scrollbar-color:#d4e8f0a8 transparent;
+}
+body #hubScroll::-webkit-scrollbar {width:8px;}
+body #hubScroll::-webkit-scrollbar-track {background:transparent;}
+body #hubScroll::-webkit-scrollbar-thumb {background:#d4e8f0a8;border-radius:12px;}
+body #hubScroll :is(p,label,summary) {line-height:1.4;}
+body #hubScroll p {margin:3px 0 9px;}
+body #hubDialog .hubDirectoryTools {flex:none;padding:0 18px 4px;}
+body #hubDialog .hubDirectoryTools label {display:block;font-weight:700;margin-bottom:5px;}
+body #hubEmployerFilter {
+ width:100%;box-sizing:border-box;border:1px solid #d8eff8aa;border-radius:12px;
+ background:#f2fbffeb;color:#112f3e;font:inherit;padding:9px 10px;min-height:40px;
+}
+body #hubDialog #hubResults {margin:6px 0 2px;}
+body #hubCompanies {display:grid;gap:6px;}
+body #hubScroll details {border:1px solid #d6eff788;border-radius:12px;background:#102b427a;}
+body #hubScroll summary {cursor:pointer;padding:9px 10px;font-weight:700;}
+body #hubCompanies .hubDirectoryRows {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,182px),1fr));gap:6px;padding:0 8px 8px;}
+body #hubCompanies button {min-height:38px;overflow-wrap:anywhere;text-align:left;}
+body #hubCompanies button[aria-pressed="true"] {outline:2px solid #72bdff;outline-offset:1px;}
+body #hubScroll .hubMapDetails {margin-top:8px;padding:0 8px 5px;}
+body #hubMap {display:block;width:100%;height:auto;border-radius:8px;}
+body #hubDialog .hubDirectoryFooter {display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid #e0f5ff55;}
+body #hubDialog #hubAnswer {flex:1 1 240px;padding:8px 10px;line-height:1.35;overflow-wrap:anywhere;}
+body #hubDialog #hubFollowRoute:not([hidden]) {
+ margin-left:auto;min-height:42px;background:#0068c5!important;color:white!important;
+}
+body #hubFollowRoute[aria-disabled="true"] {opacity:.65;cursor:progress;}
+body #hubDialog #hubClose {min-height:40px;flex:none;}
+body #hubPrompt:not([hidden]) {
+ position:fixed;bottom:87px;left:50%;transform:translateX(-50%);z-index:10;
+ display:inline-flex;gap:8px;align-items:center;min-height:44px;padding:8px 15px;
+}
+body #hubPrompt kbd {padding:3px 6px;border:1px solid #ffffffa6;border-radius:6px;}
+body.hub-route-active {--hub-route-inset:146px;}
+body #hubRouteStatus:not([hidden]) {
+ position:fixed;left:50%;transform:translateX(-50%);bottom:var(--hub-route-inset,146px);
+ z-index:9;width:max-content;max-width:min(480px,calc(100vw - 28px));padding:8px 12px;
+}
+body #hubRouteLabel {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+body.hub-route-active:not([data-challenge41],[data-challenge-return41]) :is(
+ #hubPrompt,#staffPrompt,#boothMedia162Prompt,#challengePrompt38,#dronePrompt44,#farmPrompt36,
+ #ambulancePrompt35,#forkliftPrompt34,#cranePrompt39,#robotPrompt37,#weldPrompt43,
+ #mriPrompt42,#hibachiPrompt145,#hotelPrompt146,#pcPrompt66,#rivianPrompt147
+ ):not([hidden]) {
+ bottom:calc(var(--hub-route-inset) + 12px + var(--hub-route-height,52px) + var(--hub-proximity-offset,0px))!important;
+ z-index:16!important;
+}
+body:is([data-challenge41],[data-challenge-return41]) #hubRouteStatus {display:none!important;}
+@media (max-width:760px) {
+ body #hubPrompt:not([hidden]) {bottom:145px;}
+ body.hub-route-active {--hub-route-inset:148px;}
+}
+@media (max-height:480px) {
+ body #hubDialog .hubDirectoryHeader,body #hubDialog .hubDirectoryFooter {padding:7px 10px;}
+}
+@media (forced-colors:active) {
+ body #hubScroll {scrollbar-color:auto;}
+ body #hubDialog #hubFollowRoute:not([hidden]) {background:ButtonFace!important;color:ButtonText!important;}
+}
+
+/* Forklift driving controls sit above the camera/industry navigation, not
+   in front of the windshield. Keep glass edges without warping text. */
+body.challenge-controls41[data-challenge41="forklift"] #forkliftPanel34[data-mounted="true"]:not([hidden]) {
+ top:auto!important;bottom:calc(max(146px,env(safe-area-inset-bottom)) + 2px)!important;
+ width:min(560px,calc(100vw - 24px))!important;
+ max-height:min(44dvh,calc(100dvh - 160px))!important;
+ box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:#c8e5f6a8 transparent;
+ color:#fff!important;background:linear-gradient(150deg,#263f56fa,#13283ef2)!important;
+ -webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important;
+ text-shadow:none!important;padding:10px 12px!important;
+}
+body.challenge-controls41[data-challenge41="forklift"] #forkliftPanel34 summary {
+ font-size:clamp(15px,2.1vw,18px);font-weight:750;color:#fff;
+}
+body #forkliftPanel34 #forkliftInstruction34 {margin:5px 0 3px;font:700 clamp(14px,2vw,16px)/1.35 var(--info-frost-font);color:#fff;}
+body #forkliftPanel34 #forkliftStatus34 {margin:4px 0 7px;font-size:13px;color:#e0eef8;font-variant-numeric:tabular-nums;}
+body #forkliftPanel34 .buttonRow {margin:4px 0;}
+body #forkliftPanel34 .buttonRow button {flex:1 1 auto;}
+body #forkliftPanel34 button {
+ min-height:38px;font-size:clamp(13px,2vw,15px);font-weight:650;
+ background:#1e4668!important;color:#fff!important;text-shadow:none!important;
+}
+body #forkliftPanel34 #forkliftRelease34 {background:#005cad!important;}
+body #forkliftPanel34 button[data-forklift] {touch-action:none;}
+@media (max-width:760px) {
+ body.challenge-controls41[data-challenge41="forklift"] #forkliftPanel34[data-mounted="true"]:not([hidden]) {bottom:calc(147px + env(safe-area-inset-bottom))!important;}
+}
+@media (forced-colors:active) {
+ body.challenge-controls41[data-challenge41="forklift"] #forkliftPanel34[data-mounted="true"]:not([hidden]) {background:Canvas!important;color:CanvasText!important;}
+ body #forkliftPanel34 :is(summary,#forkliftInstruction34,#forkliftStatus34) {color:CanvasText!important;}
+ body #forkliftPanel34 :is(button,#forkliftRelease34) {background:ButtonFace!important;color:ButtonText!important;}
+}
+/* A full-size WebGL backdrop is expensive to refract. Retain the clear glass
+   rim and use an ordinary blur for this large panel, including on Chromebooks. */
+@media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+ body #hubDialog:modal,body.liquid-lens-ready #hubDialog:modal {
+  background:linear-gradient(145deg,#365471b8,#142c43d8)!important;
+  -webkit-backdrop-filter:blur(7px) saturate(115%)!important;
+  backdrop-filter:blur(7px) saturate(115%)!important;
+ }
+ body #hubDialog::backdrop {-webkit-backdrop-filter:none;backdrop-filter:none;}
+}

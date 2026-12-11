@@ -74,6 +74,7 @@ td.actions{display:flex;gap:6px;flex-wrap:wrap}td.actions .studioLink{text-decor
 #studentTable tr.picked td{background:#f3f8fd}
 .jcode{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-size:14px;letter-spacing:.06em}
 .pct{display:inline-block;width:56px;height:6px;border-radius:3px;background:#eaf0f3;vertical-align:middle;margin-right:8px;overflow:hidden}.pct i{display:block;height:100%;background:#1e65ae}.pct.done i{background:#1e7a3c}
+.play-time{font-variant-numeric:tabular-nums}
 #studentTable button.danger{padding:5px 10px;font-size:12px}
 #studentMore{margin-top:10px}
 .badge.locked{background:#fde8eb;color:#ae1b2f}
@@ -158,14 +159,14 @@ td.demoCell{text-align:center}
  <div id="studentSummary" class="summary"></div>
  <div class="panel">
   <h2>Students</h2>
-  <p class="hint">Every student who has started the fair, most recently played first. Students save their progress under a code like K7PQ-2MXD and can continue on any computer with it: if one forgets theirs, type their name, school or part of the code (for example "maria central") and read them the code. Delete removes a student and their progress for good. Students nobody has played for 60 days are deleted automatically.</p>
+  <p class="hint">Every student who has started the fair, most recently played first. Students save their progress under a code like K7PQ-2MXD and can continue on any computer with it: if one forgets theirs, type their name, school or part of the code (for example "maria central") and read them the code. Delete removes a student and their progress for good. Time in game is the total time the fair was open after loading, across visits. Older play time was not recorded. Journeys inactive for 60 days are deleted automatically.</p>
   <div class="liveRow">
    <input id="studentQuery" type="search" placeholder="Search by name, school or code..." autocomplete="off" aria-label="Search students">
    <button id="deleteSelected" class="danger" disabled>Delete selected</button>
   </div>
   <div id="studentStatus" class="status"></div>
   <div class="tableWrap"><table id="studentTable" hidden>
-   <thead><tr><th class="pick"><input type="checkbox" id="pickAll" aria-label="Select every student shown"></th><th>Student</th><th>School</th><th>Progress</th><th>Last played</th><th>Code</th><th></th></tr></thead>
+   <thead><tr><th class="pick"><input type="checkbox" id="pickAll" aria-label="Select every student shown"></th><th>Student</th><th>School</th><th>Progress</th><th>Time in game</th><th>Last played</th><th>Code</th><th></th></tr></thead>
    <tbody id="studentRows"></tbody>
   </table></div>
   <div id="studentMore"></div>
@@ -185,6 +186,11 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // D1 times are UTC without a zone ("2026-11-05 16:43:08").
 const parseDate=s=>new Date(String(s).replace(' ','T')+'Z');
 function fmtDate(s){if(!s)return '';const d=parseDate(s);return isNaN(d)?s:d.toLocaleString();}
+function fmtPlayTime(ms){
+ if(ms==null||!Number.isFinite(Number(ms))||Number(ms)<0)return '—';
+ const seconds=Math.floor(Number(ms)/1000),hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60;
+ return hours?`${hours}h ${minutes}m`:minutes?`${minutes}m ${seconds%60}s`:seconds?`${seconds}s`:'<1s';
+}
 const stat=(n,label)=>`<div class="stat"><div class="n">${Number(n).toLocaleString()}</div><div class="l">${label}</div></div>`;
 
 // ---------- Employers / Students tabs (the address remembers which: #students) ----------
@@ -235,7 +241,7 @@ function renderStudents(){
  $('studentTable').hidden=!list.length;
  $('studentRows').innerHTML=rows.map(j=>{
   const pct=Math.max(0,Math.min(100,Math.round(Number(j.percent)||0))),on=picked.has(j.code),name=esc(fullName(j));
-  return `<tr data-code="${esc(j.code)}"${on?' class="picked"':''}><td class="pick"><input type="checkbox" class="pickOne"${on?' checked':''} aria-label="Select ${name}"></td><td>${name}</td><td class="school">${esc(j.school)}</td><td><span class="pct${pct===100?' done':''}"><i style="width:${pct}%"></i></span>${pct}%</td><td>${esc(fmtDate(j.updated_at))}</td><td><span class="jcode">${esc(pretty(j.code))}</span></td><td><button class="danger delOne" aria-label="Delete ${name}">Delete</button></td></tr>`;
+  return `<tr data-code="${esc(j.code)}"${on?' class="picked"':''}><td class="pick"><input type="checkbox" class="pickOne"${on?' checked':''} aria-label="Select ${name}"></td><td>${name}</td><td class="school">${esc(j.school)}</td><td><span class="pct${pct===100?' done':''}"><i style="width:${pct}%"></i></span>${pct}%</td><td class="play-time">${esc(fmtPlayTime(j.play_time_ms))}</td><td>${esc(fmtDate(j.updated_at))}</td><td><span class="jcode">${esc(pretty(j.code))}</span></td><td><button class="danger delOne" aria-label="Delete ${name}">Delete</button></td></tr>`;
  }).join('');
  const more=list.length-rows.length;
  $('studentMore').innerHTML=more>0?`<button id="showMore">Show ${Math.min(more,STEP).toLocaleString()} more</button> <button id="showAll">Show all ${list.length.toLocaleString()}</button>`:'';

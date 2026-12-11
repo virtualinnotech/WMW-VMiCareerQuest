@@ -117,6 +117,7 @@ window.Home179=(()=>{
  }
 
  // ---------- resume ----------
+ const PLAY_TIME_NOTICE='Fair organizers can see your progress and how long the game stays open.';
  async function openResume(){
   const J=window.Journey166,local=J?.local;
   // Until the page has finished loading, offer the code; then this computer's journey too.
@@ -135,7 +136,7 @@ window.Home179=(()=>{
    h('div',{class:'h-actions'},h('button',{type:'button',class:'h-btn primary',onclick:async e=>{e.target.disabled=true;e.target.textContent='Loading your progress...';await (await journey()).continueLocal();resumed(local.firstName);}},'Continue as '+local.firstName)),
    h('div',{class:'h-divider'},'or use a different code')]:[];
   dialog(h('p',{class:'h-eyebrow'},'Resume game'),h('h2',{},'Welcome ',h('em',{},'back!')),
-   mine.length?null:h('p',{},'Type the code you got when you started.'),...mine,form,
+   mine.length?null:h('p',{},'Type the code you got when you started.'),h('p',{class:'h-small'},PLAY_TIME_NOTICE),...mine,form,
    h('p',{class:'h-small'},'Forgot your code? Ask your teacher or a fair organizer.'),
    h('button',{type:'button',class:'h-link',onclick:closeDialog},'Back'));
   veil.dataset.screen='resume';if(local)veil.querySelector('.h-btn.primary').focus();
@@ -182,7 +183,8 @@ window.Home179=(()=>{
   if(!selectEl)buildSelect();
   pickOnly=!!pick;selectEl.classList.toggle('pick-only',pickOnly);ui.error.textContent='';
   const local=window.Journey166?.local;
-  ui.note.textContent=!pickOnly&&local?'Starting a new game? '+local.firstName+'’s progress stays saved under code '+Journey166.prettyCode+'.':'';ui.note.hidden=!ui.note.textContent;
+  ui.note.textContent=pickOnly?'':local?'Starting a new game? '+local.firstName+'’s progress stays saved under code '+Journey166.prettyCode+'. '+PLAY_TIME_NOTICE:PLAY_TIME_NOTICE;
+  ui.note.hidden=!ui.note.textContent;
   ui.hint.hidden=!pickOnly;
   ui.hint.textContent=pickOnly?(firstName?'Welcome back, '+firstName+'! Pick your character to keep going.':'Pick your character to keep going.'):'';
   homeEl.hidden=true;selectEl.hidden=false;paintCards();

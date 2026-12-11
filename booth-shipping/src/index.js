@@ -29,6 +29,7 @@ import * as diagnostics from '../functions/api/diagnostics.js';
 import * as journeyStart from '../functions/api/journey/start.js';
 import * as journeyLoad from '../functions/api/journey/load.js';
 import * as journeySave from '../functions/api/journey/save.js';
+import * as journeyPlaytime from '../functions/api/journey/playtime.js';
 import * as adminJourneys from '../functions/api/admin/journeys.js';
 import * as booths from '../functions/booths/[[path]].js';
 import computerOnly from '../../desktop141/device.js';
@@ -59,6 +60,7 @@ const ROUTES = [
   { method: 'POST', path: '/api/journey/start', handler: journeyStart.onRequestPost },
   { method: 'GET', path: '/api/journey', handler: journeyLoad.onRequestGet },
   { method: 'POST', path: '/api/journey/save', handler: journeySave.onRequestPost },
+  { method: 'POST', path: '/api/journey/playtime', handler: journeyPlaytime.onRequestPost },
   { method: 'GET', path: '/api/admin/journeys', handler: adminJourneys.onRequestGet },
   { method: 'POST', path: '/api/admin/journeys/delete', handler: adminJourneys.onRequestPost },
 ];
